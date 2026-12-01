@@ -7,6 +7,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp
 const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value)
 const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata'}).format(new Date())
 const formatDate = date => new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(date))
+const requestTimestamp = new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})
 const short = id => id.slice(0,8).toUpperCase()
 let user, catalog, googleSignIn
 let noticeTimer
@@ -592,8 +593,51 @@ function requestForm(kind, service, event, inline=false,venue) {
   if (inline) { const root=$('#booking-form'); root.innerHTML=body; wire(root) }
   else open(ritual?.name || service || 'Contact support',body,()=>wire(modal))
 }
-const detailLabels = {event:'Temple event',temple:'Temple',quantity:'Quantity',name:'Devotee',mode:'Mode',date:'Requested date',gotra:'Gotra',family:'Family members',participants:'Participation',nakshatra:'Nakshatra',rashi:'Rashi',sankalp:'Sankalp',language:'Priest language',pincode:'PIN code',address:'Address',fee:'Ritual estimate',delivery:'Delivery estimate',total:'Total estimate',amount:'Pledged amount',note:'Note',channel:'Format',city:'City',birthDate:'Birth date',birthTime:'Birth time',secondName:'Second name',secondCity:'Second city',secondDate:'Second birth date',secondTime:'Second birth time',confirmedDate:'Confirmed date',confirmedTime:'Confirmed time (IST)',awb:'Courier AWB',result:'Staff response'}
+const detailLabels = {event:'Temple event',temple:'Temple',quantity:'Quantity',name:'Devotee',mode:'Mode',date:'Requested date',package:'Package',guests:'Guests',preferences:'Package preferences',gotra:'Gotra',family:'Family members',participants:'Participation',nakshatra:'Nakshatra',rashi:'Rashi',sankalp:'Sankalp',language:'Priest language',pincode:'PIN code',address:'Address',fee:'Ritual estimate',delivery:'Delivery estimate',total:'Total estimate',amount:'Pledged amount',note:'Note',channel:'Format',city:'City',birthDate:'Birth date',birthTime:'Birth time',secondName:'Second name',secondCity:'Second city',secondDate:'Second birth date',secondTime:'Second birth time',confirmedDate:'Confirmed date',confirmedTime:'Confirmed time (IST)',awb:'Courier AWB',result:'Staff response'}
 const isClosed = row => ['Cancelled','Delivered','Completed','Resolved'].includes(row.status) || row.status==='Video ready'&&!row.details.deliver
+const requestTypes={pooja:'Pooja',tour:'Tour package',stay:'Stay package',consultation:'Consultation',chadhava:'Chadhava',daan:'Daan',astrology:'Astrology',store:'Shop request',support:'Support'}
+const requestType=row=>row.requestType||row.kind
+function sortRequests(rows,order){
+  const submitted=(a,b)=>String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id)
+  const schedule=row=>{
+    const {confirmedDate,confirmedTime,date}=row.details
+    return confirmedDate?confirmedDate+'T'+(confirmedTime||'23:59'):date?date+'T23:59':''
+  }
+  const bySchedule=(a,b,direction)=>{
+    const first=schedule(a),second=schedule(b)
+    return first&&second?direction*first.localeCompare(second):Number(!first)-Number(!second)
+  }
+  const compare={
+    newest:(a,b)=>submitted(b,a),
+    oldest:submitted,
+    earliest:(a,b)=>bySchedule(a,b,1)||submitted(a,b),
+    latest:(a,b)=>bySchedule(a,b,-1)||submitted(b,a),
+    relevant:(a,b)=>Number(isClosed(a))-Number(isClosed(b))||
+      (isClosed(a)?submitted(b,a):bySchedule(a,b,1)||submitted(a,b))
+  }
+  return [...rows].sort(compare[order]||compare.relevant)
+}
+function operationsQueue(rows){
+  const filterOptions=[['','All types'],...Object.entries(requestTypes)]
+  const sortOptions=[['relevant','Relevance'],['newest','Newest submitted'],['oldest','Oldest submitted'],['earliest','Earliest scheduled'],['latest','Latest scheduled']]
+  main.lastElementChild.outerHTML='<div class="filters">'+select('requestType','Request type',filterOptions)+
+    select('requestSort','Sort by',sortOptions)+'</div><p id="request-count" role="status"></p><div class="request-grid" id="request-results"></div>'
+  const type=$('[name=requestType]',main),sort=$('[name=requestSort]',main)
+  const key='operations-queue:'+user.id
+  const preferences=localRead(key,{})
+  if(filterOptions.some(([id])=>id===preferences.type))type.value=preferences.type
+  if(sortOptions.some(([id])=>id===preferences.sort))sort.value=preferences.sort
+  const draw=()=>{
+    const filtered=rows.filter(row=>!type.value||requestType(row)===type.value)
+    const results=sortRequests(filtered,sort.value)
+    $('#request-count').textContent=results.length+' of '+rows.length+' requests'
+    $('#request-results').innerHTML=results.map(row=>requestCard(row)).join('')||
+      '<p>'+(rows.length?'No requests match this type.':'No requests yet.')+'</p>'
+    localWrite(key,{type:type.value,sort:sort.value})
+  }
+  type.onchange=sort.onchange=draw
+  draw()
+}
 const actions = {
   pooja:{Requested:'Assign',Assigned:'Confirm Muhurat','Muhurat confirmed':'Start ritual','Ritual in progress':'Record ritual completion','Video ready':'Mark Prasad packed','Prasad packed':'Record dispatch',Dispatched:'Mark delivered'},
   chadhava:{Requested:'Assign',Assigned:'Record offering and proof'},
@@ -611,8 +655,8 @@ function requestCard(row,expanded=false) {
   const cancellable = !isClosed(row)&&(hasOperationsAccess(user)||user.role==='devotee'&&row.status==='Requested')
   const action = row.status==='Requested'&&user.role==='pandit'?'Claim request':actions[row.kind][row.status]
   const formatValue = (key,value) => ['fee','delivery','total','amount'].includes(key)?money(value):key==='mode'?(value==='proxy'?'Pooja on your behalf':'In-person visit'):value
-  return '<article class="card request"><div class="section-top"><div><p class="eyebrow">'+names[row.kind]+' · '+short(row.id)+'</p><h3>'+escape(row.title)+'</h3></div><span class="pill">'+row.status+'</span></div>'+
-    '<p>Submitted '+formatDate(row.created)+'</p><details '+(expanded?'open':'')+'><summary>Request details and timeline</summary><dl>'+entries.map(([key,label])=>'<dt>'+label+'</dt><dd>'+escape(formatValue(key,details[key]))+'</dd>').join('')+'</dl><ol class="steps">'+row.history.map(event=>'<li>'+escape(event.status)+' <small>'+formatDate(event.date)+'</small></li>').join('')+'</ol></details>'+
+  return '<article class="card request"><div class="section-top"><div><p class="eyebrow">'+escape(requestTypes[requestType(row)]||names[row.kind])+' · '+short(row.id)+'</p><h3>'+escape(row.title)+'</h3></div><span class="pill">'+row.status+'</span></div>'+
+    '<p>Submitted '+requestTimestamp.format(new Date(row.created))+' IST</p><details '+(expanded?'open':'')+'><summary>Request details and timeline</summary><dl>'+entries.map(([key,label])=>'<dt>'+label+'</dt><dd>'+escape(formatValue(key,details[key]))+'</dd>').join('')+'</dl><ol class="steps">'+row.history.map(event=>'<li>'+escape(event.status)+' <small>'+formatDate(event.date)+'</small></li>').join('')+'</ol></details>'+
     '<div class="actions">'+(expanded?'':link('Open request','requests/'+row.id,'secondary'))+[['video','Watch ritual video'],['tracking','Track Prasad'],['proof','Open supporting material'],['meeting','Join consultation']].filter(([key])=>details[key]).map(([key,label])=>'<a class="secondary" href="'+escape(details[key])+'" target="_blank" rel="noopener noreferrer">'+label+'</a>').join('')+
     (actionable?button(action,'data-transition="'+row.id+'"'):'')+(cancellable?button('Cancel request','data-cancel="'+row.id+'"','secondary'):'')+'</div></article>'
 }
@@ -639,6 +683,7 @@ async function requests(version,id) {
         '<div class="detail-body">'+requestCard(row,true)+'</div>'
       return
     }
+    if(hasOperationsAccess(user))return operationsQueue(queue)
     main.lastElementChild.outerHTML = queue.length ? '<div class="request-grid">'+queue.map(row=>requestCard(row)).join('')+'</div>' : '<div class="card info"><p>No requests yet.</p>'+(isStaff?'':link('Explore poojas','poojas'))+'</div>'
   } catch (e) { if (renderNumber===version) main.lastElementChild.textContent=e.message }
 }

@@ -114,7 +114,7 @@ function booking(catalog, kind, input, topics) {
     if(ritual.stayPackage||ritual.tour){
       const guests=Number(field(input,'guests',2,true))
       if(!Number.isInteger(guests)||guests<1||guests>30)fail(400,'Enter a guest count from 1 to 30.')
-      return [ritual.name,{name,...participation,mode:'visit',date:date(input,'date',true),package:ritual.stayPackage?.tier||ritual.name,guests,
+      return [ritual.name,{name,...participation,mode:'visit',date:date(input,'date',true),package:ritual.stayPackage?.tier||ritual.name,packageType:ritual.stayPackage?'stay':'tour',guests,
         gotra:field(input,'gotra',80),sankalp:field(input,'sankalp',1000,!ritual.tour),language:field(input,'language',30,true),
         preferences:field(input,'packageNotes',1000),fee:null,total:null}]
     }
@@ -440,6 +440,11 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
         const staff = hasOperationsAccess(user) ? await db.prepare("SELECT id,name FROM users WHERE role='pandit' ORDER BY name").all() : []
         return send(res,{requests:rows.map(row => {
           const value = requestView(row)
+          if(row.kind==='pooja'&&value.details.package){
+            const {packageType,package:packageName}=value.details
+            value.requestType=packageType||(packageName!==row.title||
+              catalog.rituals.some(item=>item.stayPackage&&item.name===row.title)?'stay':'tour')
+          }else value.requestType=row.kind
           if (user.role === 'pandit' && !row.assigned) value.details = {date:value.details.date}
           return value
         }),staff})
