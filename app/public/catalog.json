@@ -1180,189 +1180,289 @@
       ],
       "confirmAvailability": true
     },
-      {
-        "id": "ujjain-stay-general",
-        "name": "General Ujjain Darshan Package",
-        "place": "Ujjain and Omkareshwar, Madhya Pradesh",
-        "category": "Ujjain stay packages",
-        "fee": null,
-        "description": "Standard room. Shared pooja session and shared transfers.",
-        "locations": [
+    {
+      "id": "ujjain-stay-general",
+      "name": "General Ujjain Darshan Package",
+      "place": "Ujjain and Omkareshwar, Madhya Pradesh",
+      "category": "Ujjain stay packages",
+      "fee": null,
+      "description": "Standard room. Shared pooja session and shared transfers.",
+      "locations": [
+        {
+          "city": "Ujjain",
+          "state": "Madhya Pradesh"
+        },
+        {
+          "city": "Omkareshwar",
+          "state": "Madhya Pradesh"
+        }
+      ],
+      "stayPackage": {
+        "tier": "General",
+        "room": "Standard room",
+        "service": "Shared pooja session and shared transfers"
+      }
+    },
+    {
+      "id": "ujjain-stay-semi-private",
+      "name": "Semi-private Ujjain Darshan Package",
+      "place": "Ujjain and Omkareshwar, Madhya Pradesh",
+      "category": "Ujjain stay packages",
+      "fee": null,
+      "description": "Upgraded room. Small-group pooja session and transfers.",
+      "locations": [
+        {
+          "city": "Ujjain",
+          "state": "Madhya Pradesh"
+        },
+        {
+          "city": "Omkareshwar",
+          "state": "Madhya Pradesh"
+        }
+      ],
+      "stayPackage": {
+        "tier": "Semi-private",
+        "room": "Upgraded room",
+        "service": "Small-group pooja session and transfers"
+      }
+    },
+    {
+      "id": "ujjain-stay-luxury",
+      "name": "Luxury Ujjain Darshan Package",
+      "place": "Ujjain and Omkareshwar, Madhya Pradesh",
+      "category": "Ujjain stay packages",
+      "fee": null,
+      "description": "Premium room. Private pooja session and private transfers.",
+      "locations": [
+        {
+          "city": "Ujjain",
+          "state": "Madhya Pradesh"
+        },
+        {
+          "city": "Omkareshwar",
+          "state": "Madhya Pradesh"
+        }
+      ],
+      "stayPackage": {
+        "tier": "Luxury",
+        "room": "Premium room",
+        "service": "Private pooja session and private transfers"
+      }
+    },
+    {
+      "id": "tour-ujjain-darshan",
+      "name": "Ujjain Darshan",
+      "place": "Ujjain",
+      "category": "Tour packages",
+      "fee": null,
+      "description": "Mahakaleshwar, Mahakal Lok, Harsiddhi, Kaal Bhairav and Ram Ghat.",
+      "tour": {
+        "duration": "1 day",
+        "category": "Pilgrimage",
+        "itinerary": [
           {
-            "city": "Ujjain",
-            "state": "Madhya Pradesh"
+            "title": "Morning",
+            "description": "Begin at Mahakaleshwar Jyotirlinga. Allow time for the entry queue and then walk through Mahakal Lok at your own pace."
           },
           {
-            "city": "Omkareshwar",
-            "state": "Madhya Pradesh"
-          }
-        ],
-        "stayPackage": {
-          "tier": "General",
-          "room": "Standard room",
-          "service": "Shared pooja session and shared transfers"
-        }
-      },
-      {
-        "id": "ujjain-stay-semi-private",
-        "name": "Semi-private Ujjain Darshan Package",
-        "place": "Ujjain and Omkareshwar, Madhya Pradesh",
-        "category": "Ujjain stay packages",
-        "fee": null,
-        "description": "Upgraded room. Small-group pooja session and transfers.",
-        "locations": [
-          {
-            "city": "Ujjain",
-            "state": "Madhya Pradesh"
+            "title": "Afternoon",
+            "description": "After a meal break, visit Harsiddhi Mata Temple and continue to Kaal Bhairav Temple. The driver can adjust the order around local traffic and temple hours."
           },
           {
-            "city": "Omkareshwar",
-            "state": "Madhya Pradesh"
+            "title": "Evening",
+            "description": "Stop at Ram Ghat on the Shipra if time permits, then return to your agreed drop-off point in Ujjain."
           }
         ],
-        "stayPackage": {
-          "tier": "Semi-private",
-          "room": "Upgraded room",
-          "service": "Small-group pooja session and transfers"
-        }
-      },
-      {
-        "id": "ujjain-stay-luxury",
-        "name": "Luxury Ujjain Darshan Package",
-        "place": "Ujjain and Omkareshwar, Madhya Pradesh",
-        "category": "Ujjain stay packages",
-        "fee": null,
-        "description": "Premium room. Private pooja session and private transfers.",
-        "locations": [
-          {
-            "city": "Ujjain",
-            "state": "Madhya Pradesh"
-          },
-          {
-            "city": "Omkareshwar",
-            "state": "Madhya Pradesh"
-          }
-        ],
-        "stayPackage": {
-          "tier": "Luxury",
-          "room": "Premium room",
-          "service": "Private pooja session and private transfers"
-        }
-      },
-      {
-        "id": "tour-ujjain-darshan",
-        "name": "Ujjain Darshan",
-        "place": "Ujjain",
-        "category": "Tour packages",
-        "fee": null,
-        "description": "Mahakaleshwar, Mahakal Lok, Harsiddhi, Kaal Bhairav and Ram Ghat.",
-        "tour": {
-          "duration": "1 day",
-          "category": "Pilgrimage",
-          "itinerary": [
-            "Start with Mahakaleshwar and leave time to walk through Mahakal Lok.",
-            "Continue to Harsiddhi and Kaal Bhairav, then visit Ram Ghat if time allows."
-          ]
-        }
-      },
-      {
-        "id": "tour-ujjain-overnight",
-        "name": "Ujjain Weekend Darshan",
-        "place": "Ujjain",
-        "category": "Tour packages",
-        "fee": null,
-        "description": "An overnight visit with time for Mahakaleshwar and other temples around Ujjain.",
-        "tour": {
-          "duration": "2 days · 1 night",
-          "category": "Pilgrimage",
-          "itinerary": [
-            "Day 1 · Check in and visit Mahakaleshwar and Mahakal Lok.",
-            "Day 2 · Visit Kaal Bhairav, Harsiddhi and Ram Ghat before departure."
-          ]
-        }
-      },
-      {
-        "id": "tour-ujjain-omkareshwar",
-        "name": "Ujjain & Omkareshwar",
-        "place": "Ujjain, Omkareshwar",
-        "category": "Tour packages",
-        "fee": null,
-        "description": "Two Jyotirlinga visits with an overnight stop in Ujjain.",
-        "tour": {
-          "duration": "2 days · 1 night",
-          "category": "Pilgrimage",
-          "itinerary": [
-            "Day 1 · Visit Mahakaleshwar and stay in Ujjain.",
-            "Day 2 · Travel to Omkareshwar for darshan. Discuss adding Mamleshwar when requesting the trip."
-          ]
-        }
-      },
-      {
-        "id": "tour-malwa",
-        "name": "Essence of Malwa",
-        "place": "Ujjain, Indore, Mandu, Maheshwar, Omkareshwar",
-        "category": "Tour packages",
-        "fee": null,
-        "description": "A longer route through Malwa’s temples, forts and river towns.",
-        "tour": {
-          "duration": "7 days · 6 nights",
-          "category": "Heritage",
-          "itinerary": [
-            "Days 1–2 · Ujjain and Indore.",
-            "Days 3–4 · Mandu and Maheshwar.",
-            "Days 5–7 · Omkareshwar and return travel. Confirm the order of overnight stops with the team."
-          ]
-        }
-      },
-      {
-        "id": "tour-mandu",
-        "name": "Mandu & Central Madhya Pradesh",
-        "place": "Indore, Mandu, Bhopal, Sanchi, Ujjain",
-        "category": "Tour packages",
-        "fee": null,
-        "description": "A heritage trip combining Mandu, the monuments at Sanchi and Ujjain darshan.",
-        "tour": {
-          "duration": "4 days · 3 nights",
-          "category": "Heritage",
-          "itinerary": [
-            "Day 1 · Indore and Mandu.",
-            "Days 2–3 · Bhopal and Sanchi.",
-            "Day 4 · Ujjain and onward travel."
-          ]
-        }
-      },
-      {
-        "id": "tour-mumbai-jyotirlinga",
-        "name": "Mumbai to Ujjain & Omkareshwar",
-        "place": "Mumbai, Ujjain, Omkareshwar",
-        "category": "Tour packages",
-        "fee": null,
-        "description": "A group pilgrimage from Mumbai with both Jyotirlinga visits.",
-        "tour": {
-          "duration": "2 days · 1 night at destination",
-          "category": "Group tour",
-          "itinerary": [
-            "Discuss the outbound and return journey from Mumbai before selecting dates.",
-            "Visit Mahakaleshwar and other Ujjain temples, then head to Omkareshwar. Intercity travel time is separate from the suggested stay."
-          ]
-        }
-      },
-      {
-        "id": "tour-tirupati",
-        "name": "Ujjain to Tirupati Balaji",
-        "place": "Ujjain, Tirupati",
-        "category": "Tour packages",
-        "fee": null,
-        "description": "A longer pilgrimage to Tirumala with time for temples around Tirupati.",
-        "tour": {
-          "duration": "5 days · 4 nights",
-          "category": "Group tour",
-          "itinerary": [
-            "Confirm departure and travel options before booking.",
-            "Plan Tirumala darshan around official availability. Allow time for Padmavathi Temple and nearby sites before the return."
-          ]
+        "image": {
+          "path": "tour-ujjain-darshan.jpg",
+          "alt": "Illustrated guide showing Mahakaleshwar, Harsiddhi Mata and Kaal Bhairav"
         }
       }
+    },
+    {
+      "id": "tour-ujjain-overnight",
+      "name": "Ujjain Weekend Darshan",
+      "place": "Ujjain",
+      "category": "Tour packages",
+      "fee": null,
+      "description": "An overnight visit with time for Mahakaleshwar and other temples around Ujjain.",
+      "tour": {
+        "duration": "2 days · 1 night",
+        "category": "Pilgrimage",
+        "itinerary": [
+          {
+            "title": "Day 1 · Arrival and Mahakal",
+            "description": "Arrive in Ujjain and check in if a room is included in your quote. Visit Mahakaleshwar Jyotirlinga and Mahakal Lok, with time to rest between stops."
+          },
+          {
+            "title": "Day 2 · Temple circuit",
+            "description": "After checkout, visit Harsiddhi Mata, Kaal Bhairav and Ram Ghat as time allows. Share your departure time so the team can plan the final stop and drop-off."
+          }
+        ],
+        "image": {
+          "path": "tour-ujjain-overnight.jpg",
+          "alt": "Illuminated temple in Ujjain at dusk"
+        }
+      }
+    },
+    {
+      "id": "tour-ujjain-omkareshwar",
+      "name": "Ujjain & Omkareshwar",
+      "place": "Ujjain, Omkareshwar",
+      "category": "Tour packages",
+      "fee": null,
+      "description": "Two Jyotirlinga visits with an overnight stop in Ujjain.",
+      "tour": {
+        "duration": "2 days · 1 night",
+        "category": "Pilgrimage",
+        "itinerary": [
+          {
+            "title": "Day 1 · Mahakaleshwar and Ujjain",
+            "description": "Arrive in Ujjain and begin with Mahakaleshwar Jyotirlinga and Mahakal Lok. Visit Harsiddhi Mata or Kaal Bhairav if the first darshan leaves enough time. Overnight in Ujjain if included."
+          },
+          {
+            "title": "Day 2 · Omkareshwar and the Narmada",
+            "description": "Leave time for the road journey, then visit Omkareshwar Jyotirlinga. Discuss adding Mamleshwar and a riverside stop before deciding your return route and departure time."
+          }
+        ],
+        "image": {
+          "path": "tour-ujjain-omkareshwar.jpg",
+          "alt": "Omkareshwar temples and colorful boats on the Narmada"
+        }
+      }
+    },
+    {
+      "id": "tour-malwa",
+      "name": "Essence of Malwa",
+      "place": "Ujjain, Indore, Mandu, Maheshwar, Omkareshwar",
+      "category": "Tour packages",
+      "fee": null,
+      "description": "A longer route through Malwa’s temples, forts and river towns.",
+      "tour": {
+        "duration": "7 days · 6 nights",
+        "category": "Heritage",
+        "itinerary": [
+          {
+            "title": "Day 1 · Ujjain arrival",
+            "description": "Settle in and take an orientation walk through Mahakal Lok if arrival time permits."
+          },
+          {
+            "title": "Day 2 · Ujjain darshan",
+            "description": "Visit Mahakaleshwar, Harsiddhi Mata and Kaal Bhairav. Keep time for the queues and a break at Ram Ghat."
+          },
+          {
+            "title": "Day 3 · Indore",
+            "description": "Travel to Indore and allow time for Rajwada and a local food stop. Confirm the evening plan with the team."
+          },
+          {
+            "title": "Day 4 · Mandu",
+            "description": "Explore the Mandu monuments, with Jahaz Mahal and the surrounding fort complex as the main stops."
+          },
+          {
+            "title": "Day 5 · Maheshwar",
+            "description": "Set aside time for Ahilya Fort and a walk along the Narmada ghats."
+          },
+          {
+            "title": "Day 6 · Omkareshwar",
+            "description": "Visit Omkareshwar Jyotirlinga and discuss adding Mamleshwar according to opening hours and pace."
+          },
+          {
+            "title": "Day 7 · Departure",
+            "description": "Leave the last day flexible for the return drive and agreed drop-off."
+          }
+        ]
+      }
+    },
+    {
+      "id": "tour-mandu",
+      "name": "Mandu & Central Madhya Pradesh",
+      "place": "Indore, Mandu, Bhopal, Sanchi, Ujjain",
+      "category": "Tour packages",
+      "fee": null,
+      "description": "A heritage trip combining Mandu, the monuments at Sanchi and Ujjain darshan.",
+      "tour": {
+        "duration": "4 days · 3 nights",
+        "category": "Heritage",
+        "itinerary": [
+          {
+            "title": "Day 1 · Indore and Mandu",
+            "description": "Collect the group in Indore. If arrival time allows, continue to Mandu and start at the Jahaz Mahal complex."
+          },
+          {
+            "title": "Day 2 · Bhopal",
+            "description": "Transfer to Bhopal. Use the rest of the day for a lakeside stop or a museum visit, depending on arrival."
+          },
+          {
+            "title": "Day 3 · Sanchi",
+            "description": "Visit the Sanchi Buddhist monuments and return toward the next overnight stop."
+          },
+          {
+            "title": "Day 4 · Ujjain",
+            "description": "Plan Mahakaleshwar darshan and time at Mahakal Lok before your return or onward transfer."
+          }
+        ]
+      }
+    },
+    {
+      "id": "tour-mumbai-jyotirlinga",
+      "name": "Mumbai to Ujjain & Omkareshwar",
+      "place": "Mumbai, Ujjain, Omkareshwar",
+      "category": "Tour packages",
+      "fee": null,
+      "description": "A group pilgrimage from Mumbai with both Jyotirlinga visits.",
+      "tour": {
+        "duration": "2 days · 1 night at destination",
+        "category": "Group tour",
+        "itinerary": [
+          {
+            "title": "Outbound travel from Mumbai",
+            "description": "Confirm the pickup city point, travel mode and schedule with the team. The two-day duration covers time at the destination; travel from Mumbai and back is separate."
+          },
+          {
+            "title": "Day 1 · Ujjain",
+            "description": "Visit Mahakaleshwar and Mahakal Lok. Harsiddhi and Ram Ghat can be added if the group arrives early enough."
+          },
+          {
+            "title": "Day 2 · Omkareshwar",
+            "description": "Travel to Omkareshwar for Jyotirlinga darshan, with an optional Mamleshwar stop if time permits. Meet at the agreed point for the return journey."
+          }
+        ]
+      }
+    },
+    {
+      "id": "tour-tirupati",
+      "name": "Ujjain to Tirupati Balaji",
+      "place": "Ujjain, Tirupati",
+      "category": "Tour packages",
+      "fee": null,
+      "description": "A longer pilgrimage to Tirumala with time for temples around Tirupati.",
+      "tour": {
+        "duration": "5 days · 4 nights",
+        "category": "Group tour",
+        "itinerary": [
+          {
+            "title": "Day 1 · Outbound journey",
+            "description": "Confirm the departure point and travel mode; total transit depends on the selected connection."
+          },
+          {
+            "title": "Day 2 · Tirupati arrival",
+            "description": "Check in if lodging is included and set aside time to rest. Visit a local temple if arrival time allows."
+          },
+          {
+            "title": "Day 3 · Tirumala darshan",
+            "description": "Plan the day around the officially confirmed darshan time and leave a buffer for the hill transfer and entry queue."
+          },
+          {
+            "title": "Day 4 · Nearby temples",
+            "description": "Discuss visiting Padmavathi Temple in Tiruchanur and a nearby temple or Kapila Theertham according to the group’s pace."
+          },
+          {
+            "title": "Day 5 · Return journey",
+            "description": "Check out and transfer to your confirmed departure point."
+          }
+        ]
+      }
+    }
   ],
   "calendar": [
     {

@@ -108,17 +108,24 @@ function panditProfiles() {
     pandits.map(pandit => '<article class="card pandit-card"><div class="pandit-portrait '+pandit.photo+'"><img src="/'+pandit.photo+'.jpg" alt="AI-generated portrait of '+pandit.name+'"></div>'+
       '<div><h3>'+pandit.name+'</h3><p class="eyebrow">'+pandit.topics+'</p><p>'+pandit.intro+'</p></div></article>').join('')+'</div></section>'
 }
+function tourImage(tour) {
+  return tour.image?'<img class="tour-image" src="/'+escape(tour.image.path)+'" alt="'+escape(tour.image.alt)+'" width="735" height="490" loading="lazy">':''
+}
 function tourCards() {
   return catalog.rituals.filter(item=>item.tour).map(item=>
-    '<article class="card info tour-card"><p class="eyebrow">'+escape(item.tour.category+' · '+item.tour.duration)+'</p><h3>'+escape(item.name)+'</h3>'+
+    '<article class="card info tour-card">'+tourImage(item.tour)+'<p class="eyebrow">'+escape(item.tour.category+' · '+item.tour.duration)+'</p><h3>'+escape(item.name)+'</h3>'+
     '<p>'+escape(item.place)+'</p><div class="actions">'+link('View itinerary','poojas/'+item.id,'secondary')+
     link('Request tour','poojas/'+item.id+'/book','primary')+'</div></article>').join('')
 }
+function tourArrow(direction,label) {
+  return '<button type="button" class="secondary tour-arrow" aria-label="'+label+'" aria-controls="home-tours" data-tour-scroll="'+direction+'">'+
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+
+    (direction<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'"/></svg></button>'
+}
 function homeTours() {
-  return '<section class="section" aria-labelledby="tour-heading"><div class="section-top"><h2 id="tour-heading">Tour packages</h2>'+
-    link('View all packages','poojas/packages','secondary')+'</div><div class="actions tour-controls">'+
-    button('Previous','data-tour-scroll="-1" aria-controls="home-tours"','secondary')+
-    button('Next','data-tour-scroll="1" aria-controls="home-tours"','secondary')+'</div>'+
+  return '<section class="section" aria-labelledby="tour-heading"><div class="tour-heading-row"><h2 id="tour-heading">Tour packages</h2>'+
+    link('View all packages','poojas/packages','secondary')+'</div><div class="tour-controls">'+
+    tourArrow(-1,'Previous tour')+tourArrow(1,'Next tour')+'</div>'+
     '<div class="tour-carousel" id="home-tours" tabindex="0" aria-label="Tour packages carousel">'+tourCards()+'</div></section>'
 }
 function home() {
@@ -992,8 +999,8 @@ function ritualDetail(id,step) {
     const summary=ritual.tour.duration+' · '+ritual.place
     if(step)return bookingPage(chain,'Request '+ritual.name,summary,'pooja',ritual.id)
     main.innerHTML=breadcrumbs(chain)+heading(escape(ritual.tour.category),escape(ritual.name),escape(summary))+
-      '<section class="card info detail-body"><p>'+escape(ritual.description)+'</p><h2>Suggested itinerary</h2><ol class="steps">'+
-      ritual.tour.itinerary.map(step=>'<li>'+escape(step)+'</li>').join('')+'</ol><h2>Quote on request</h2>'+
+      '<section class="card info detail-body">'+tourImage(ritual.tour)+'<p>'+escape(ritual.description)+'</p><h2>Suggested itinerary</h2><ol class="steps">'+
+      ritual.tour.itinerary.map(step=>'<li><strong>'+escape(step.title)+'</strong><p>'+escape(step.description)+'</p></li>').join('')+'</ol><h2>Quote on request</h2>'+
       '<p>Tell us your travel dates, group size and preferences. The team confirms availability, transport, room and meal inclusions, and price before you book.</p>'+
       link('Request tour',route+'/book','primary')+'</section>'
     return
