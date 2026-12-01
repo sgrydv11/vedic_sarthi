@@ -5,13 +5,16 @@ import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, pbkdf2Sync } from 'node:crypto'
 
 test('devotee, Pandit and operations complete a proxy pooja', async t => {
   const data = await mkdtemp(join(tmpdir(),'avantika-'))
+  const setupPassword='test-initial-password'
+  const setupEmail='super-admin@example.test'
+  const digest='pbkdf2:100000:test-salt:'+pbkdf2Sync(setupPassword,'test-salt',100000,32,'sha256').toString('hex')
   const child = spawn(process.execPath,['server.mjs'],{
     cwd:new URL('../',import.meta.url),
-    env:{...process.env,PORT:'0',AVANTIKA_DATA:data,PANDIT_CODE:'test-pandit-invite',ADMIN_CODE:'test-admin-invite'},
+    env:{...process.env,PORT:'0',AVANTIKA_DATA:data,PANDIT_CODE:'test-pandit-invite',ADMIN_CODE:'test-admin-invite',SUPERADMIN_EMAIL:setupEmail,SUPERADMIN_DIGEST:digest},
     stdio:['ignore','pipe','inherit']
   })
   t.after(async()=>{
@@ -194,6 +197,17 @@ test('devotee, Pandit and operations complete a proxy pooja', async t => {
   await call('admin/users','PATCH',{id:managedUser.id,name:'Edited QA User'},operations.cookie)
   const accounts=await call('admin/users?q=managed%40example.test','GET',null,operations.cookie)
   assert.deepEqual(accounts.users,[{id:managedUser.id,name:'Edited QA User',email:'managed@example.test',role:'devotee'}])
+  const initial=await call('login','POST',{email:setupEmail,password:setupPassword})
+  assert.equal(initial.user.role,'superadmin')
+  assert.equal(initial.user.passwordChangeNeeded,true)
+  await call('admin/users','GET',null,initial.cookie,403)
+  const elevated=await call('change-initial-password','POST',{password:'new-test-password'},initial.cookie)
+  assert.equal(elevated.user.passwordChangeNeeded,undefined)
+  await call('login','POST',{email:setupEmail,password:setupPassword},null,401)
+  const newAdmin={name:'QA Added Admin',email:'added-admin@example.test',password:'test-added-admin-password',role:'admin'}
+  await call('admin/users','POST',newAdmin,operations.cookie,400)
+  await call('admin/users','POST',newAdmin,elevated.cookie,201)
+  assert.equal((await call('login','POST',newAdmin)).user.role,'admin')
   await call('logout','POST',null,devotee.cookie)
   await call('requests','GET',null,devotee.cookie,401)
 })

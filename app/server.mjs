@@ -37,7 +37,7 @@ const google = googleAuth(db,(name,email)=>{
   db.prepare('INSERT INTO users VALUES (?,?,?,?,?)').run(user.id,name,email,null,user.role)
   return user
 })
-const application = await createApplication({db,catalog,staffCode,google,verifyLegacy})
+const application = await createApplication({db,catalog,staffCode,google,verifyLegacy,superadminBootstrap:{email:process.env.SUPERADMIN_EMAIL,digest:process.env.SUPERADMIN_DIGEST}})
 const server = createServer((req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')

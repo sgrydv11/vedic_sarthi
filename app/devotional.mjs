@@ -1,3 +1,4 @@
+import { hasOperationsAccess } from './admin.mjs'
 import { templeDirectory } from './temples.mjs'
 import { templePhotos } from './temple-photos.mjs'
 export const deities = ['Shiva','Ganesha','Vishnu','Durga','Hanuman','Krishna']
@@ -51,7 +52,7 @@ export function devotionalApi(db,{send,read,field,date,href,fail,today,randomUUI
       return true
     }
     if (path==='/api/devotional/content' && method==='POST') {
-      if (user?.role!=='admin') fail(403,'Operations access is required.')
+      if (!hasOperationsAccess(user)) fail(403,'Operations access is required.')
       const input=await read(req)
       const category=field(input,'category',20,true)
       if (!sections.includes(category)) fail(400,'Choose a content category.')
@@ -68,7 +69,7 @@ export function devotionalApi(db,{send,read,field,date,href,fail,today,randomUUI
     if (path==='/api/community' && method==='GET') {
       const query='SELECT community_posts.id,title,text,state,created,users.name AS author FROM community_posts JOIN users ON users.id=owner '
       const order=' ORDER BY created DESC LIMIT 75'
-      const posts=user?.role==='admin'?await db.prepare(query+order).all():
+      const posts=hasOperationsAccess(user)?await db.prepare(query+order).all():
         user?await db.prepare(query+"WHERE state='Published' OR owner=?"+order).all(user.id):
           await db.prepare(query+"WHERE state='Published'"+order).all()
       send(res,{posts})
@@ -84,7 +85,7 @@ export function devotionalApi(db,{send,read,field,date,href,fail,today,randomUUI
       return true
     }
     if (path.startsWith('/api/community/') && method==='PATCH') {
-      if (user?.role!=='admin') fail(403,'Operations access is required.')
+      if (!hasOperationsAccess(user)) fail(403,'Operations access is required.')
       const id=path.split('/').at(-1)
       const {state}=await read(req)
       if (!['Published','Hidden'].includes(state)) fail(400,'Choose a moderation action.')

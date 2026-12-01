@@ -1,3 +1,4 @@
+export const hasOperationsAccess=user=>['admin','superadmin'].includes(user?.role)
 export const staffCatalogFields={
   pandits:[['name','Name'],['topics','Specialties'],['intro','Introduction','textarea']],
   poojas:[['name','Name'],['category','Category'],['place','Venue'],['description','Description','textarea'],['fee','Fee in INR (blank for quote)','number']],

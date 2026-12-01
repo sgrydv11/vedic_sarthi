@@ -50,7 +50,7 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       if (!env.DB) return Response.json({error:'Database unavailable.'},{status:503})
       const db=d1(env.DB)
-      const application=createApplication({db,catalog,secure:true,passwordRounds:100000,authThrottle:throttle(db),staffCode:{
+      const application=createApplication({db,catalog,secure:true,passwordRounds:100000,authThrottle:throttle(db),superadminBootstrap:{email:env.SUPERADMIN_EMAIL,digest:env.SUPERADMIN_DIGEST},staffCode:{
         admin:env.ADMIN_CODE?.length>=16?env.ADMIN_CODE:undefined,
         pandit:env.PANDIT_CODE?.length>=16?env.PANDIT_CODE:undefined
       }})

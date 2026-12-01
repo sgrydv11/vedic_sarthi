@@ -1,3 +1,4 @@
+import { hasOperationsAccess } from './admin.mjs'
 export function retailApi(db,{send,read,field,href,fail}) {
   const cart = owner => db.prepare('SELECT p.id,p.name,p.price,p.stock,p.active,c.quantity FROM cart c JOIN products p ON p.id=c.product WHERE c.owner=? ORDER BY p.name').all(owner)
   const stages={Submitted:'Confirmed',Confirmed:'Dispatched',Dispatched:'Delivered'}
@@ -6,13 +7,13 @@ export function retailApi(db,{send,read,field,href,fail}) {
     const method=req.method
     const route=path.slice('/api/shop/'.length)
     if (route==='products' && method==='GET') {
-      const products=await db.prepare(user?.role==='admin'?'SELECT * FROM products ORDER BY name':'SELECT * FROM products WHERE active=1 ORDER BY name').all()
+      const products=await db.prepare(hasOperationsAccess(user)?'SELECT * FROM products ORDER BY name':'SELECT * FROM products WHERE active=1 ORDER BY name').all()
       send(res,{products})
       return true
     }
     if (!user) fail(401,'Sign in to continue.')
     if (route==='products' && method==='PUT') {
-      if (user.role!=='admin') fail(403,'Operations access is required.')
+      if (!hasOperationsAccess(user)) fail(403,'Operations access is required.')
       const input=await read(req)
       const id=field(input,'id',40,true)
       if (!/^[a-z0-9-]+$/.test(id) || !Number.isSafeInteger(input.price) || input.price<1 || input.price>100000 || !Number.isSafeInteger(input.stock) || input.stock<0 || input.stock>100000 || typeof input.active!=='boolean') fail(400,'Check the product ID, price and inventory.')
@@ -56,9 +57,9 @@ export function retailApi(db,{send,read,field,href,fail}) {
     }
     if (route==='orders' && method==='GET') {
       if (!['devotee','admin'].includes(user.role)) fail(403,'Orders are available to devotees and operations.')
-      const where=user.role==='admin'?'':' WHERE o.owner=?'
+      const where=hasOperationsAccess(user)?'':' WHERE o.owner=?'
       const rows=await db.prepare(`SELECT o.*,l.product,l.name AS item,l.price,l.quantity FROM retail_orders o JOIN retail_lines l ON l.order_id=o.id
-        JOIN (SELECT id FROM retail_orders${user.role==='admin'?'':' WHERE owner=?'} ORDER BY created DESC LIMIT 50) recent ON recent.id=o.id${where}
+        JOIN (SELECT id FROM retail_orders${hasOperationsAccess(user)?'':' WHERE owner=?'} ORDER BY created DESC LIMIT 50) recent ON recent.id=o.id${where}
         ORDER BY o.created DESC,l.name`).all(...(where?[user.id,user.id]:[]))
       const orders=new Map()
       for (const row of rows) {
@@ -72,10 +73,10 @@ export function retailApi(db,{send,read,field,href,fail}) {
       const id=route.split('/')[1]
       const input=await read(req)
       const order=await db.prepare('SELECT owner,status FROM retail_orders WHERE id=?').get(id)
-      if (!order||(user.role!=='admin'&&order.owner!==user.id)) fail(404,'Order not found.')
+      if (!order||(!hasOperationsAccess(user)&&order.owner!==user.id)) fail(404,'Order not found.')
       if (order.status!==input.expected) fail(409,'The order changed. Refresh and try again.')
       const cancel=input.action==='cancel'
-      const next=cancel&&['Submitted','Confirmed'].includes(order.status)?'Cancelled':!cancel&&user.role==='admin'?stages[order.status]:null
+      const next=cancel&&['Submitted','Confirmed'].includes(order.status)?'Cancelled':!cancel&&hasOperationsAccess(user)?stages[order.status]:null
       if (!next) fail(403,'This order cannot be changed.')
       const tracking=next==='Dispatched'?href(input,'tracking'):''
       const changed=await db.prepare("UPDATE retail_orders SET status=?,tracking=CASE WHEN ?='' THEN tracking ELSE ? END WHERE id=? AND status=?")

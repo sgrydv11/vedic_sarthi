@@ -1,3 +1,4 @@
+const hasOperationsAccess=user=>['admin','superadmin'].includes(user?.role)
 const $ = (selector, root = document) => root.querySelector(selector)
 const main = $('#main')
 const dialog = $('#dialog')
@@ -571,8 +572,8 @@ function requestCard(row,expanded=false) {
   const {details} = row
   const entries = Object.entries(detailLabels).filter(([key])=>typeof details[key]==='number'||details[key])
   const staff = user.role!=='devotee'
-  const actionable = !isClosed(row)&&staff&&(user.role==='admin'||!['Video ready','Prasad packed','Dispatched'].includes(row.status))
-  const cancellable = !isClosed(row)&&(user.role==='admin'||user.role==='devotee'&&row.status==='Requested')
+  const actionable = !isClosed(row)&&staff&&(hasOperationsAccess(user)||!['Video ready','Prasad packed','Dispatched'].includes(row.status))
+  const cancellable = !isClosed(row)&&(hasOperationsAccess(user)||user.role==='devotee'&&row.status==='Requested')
   const action = row.status==='Requested'&&user.role==='pandit'?'Claim request':actions[row.kind][row.status]
   const formatValue = (key,value) => ['fee','delivery','total','amount'].includes(key)?money(value):key==='mode'?(value==='proxy'?'Pooja on your behalf':'In-person visit'):value
   return '<article class="card request"><div class="section-top"><div><p class="eyebrow">'+names[row.kind]+' · '+short(row.id)+'</p><h3>'+escape(row.title)+'</h3></div><span class="pill">'+row.status+'</span></div>'+
@@ -589,7 +590,7 @@ async function requests(version,id) {
     return
   }
   const isStaff = user.role!=='devotee'
-  main.innerHTML = heading('REQUEST TRACKING',isStaff?(user.role==='admin'?'Operations dashboard':'Pandit dashboard'):'My requests',
+  main.innerHTML = heading('REQUEST TRACKING',isStaff?(hasOperationsAccess(user)?'Operations dashboard':'Pandit dashboard'):'My requests',
     isStaff?'Review the queue and record each step of fulfillment.':'Follow the status of your requests and open results when they are available.')+'<p>Loading requests…</p>'
   try {
     const data=await api('requests')
@@ -610,7 +611,7 @@ function changeRequest(id,cancel) {
   const row=queue.find(item=>item.id===id)
   let fields=''
   if (cancel) fields='<p>Cancel this request? Its status and history will remain visible.</p>'
-  else if (row.status==='Requested'&&row.kind!=='support'&&user.role==='admin') {
+  else if (row.status==='Requested'&&row.kind!=='support'&&hasOperationsAccess(user)) {
     if (!staff.length) return inform('Create a Pandit account before assigning requests.')
     fields=select('assignee','Assign to Pandit',staff.map(item=>[item.id,item.name]))
   } else if (row.status==='Assigned'&&['pooja','consultation'].includes(row.kind)) {
@@ -803,10 +804,10 @@ async function devotionalPage(page,version,subpage,step) {
     } else if (page==='community') {
       target.outerHTML=button('Share a reflection','data-community-post')+'<div class="grid section">'+(panel.posts.map(post=>
         '<article class="card info"><h3>'+escape(post.title)+'</h3><p class="eyebrow">'+escape(post.author+' · '+post.state)+'</p><p class="preserve-text">'+escape(post.text)+'</p>'+
-        (user?.role==='admin'?'<div class="actions">'+(post.state!=='Published'?button('Publish','data-moderate="'+post.id+'" data-state="Published"'):'')+
+        (hasOperationsAccess(user)?'<div class="actions">'+(post.state!=='Published'?button('Publish','data-moderate="'+post.id+'" data-state="Published"'):'')+
         (post.state!=='Hidden'?button('Hide','data-moderate="'+post.id+'" data-state="Hidden"','secondary'):'')+'</div>':'')+'</article>').join('')||'<p>No reflections have been published yet.</p>')+'</div>'
     } else {
-      target.outerHTML=(user?.role==='admin'?button('Publish content','data-publish-content'):'')+
+      target.outerHTML=(hasOperationsAccess(user)?button('Publish content','data-publish-content'):'')+
         devotion.sections.map(section=>{
           const entries=devotion.content.filter(item=>item.category===section)
           return '<section class="section"><h2>'+devotionTitles[section]+'</h2>'+
@@ -870,14 +871,14 @@ async function shop(page,version,subpage) {
       if (subpage) return productDetail(result.products.find(item=>item.id===subpage))
       const amount=item=>item.stock>0?money(item.price)+' · '+item.stock+' in stock':money(item.price)+' · Out of stock'
       panel.outerHTML='<div class="actions">'+
-        (user?.role==='admin'?button('Add product','id="add-product"')+link('Orders','orders','secondary'):
+        (hasOperationsAccess(user)?button('Add product','id="add-product"')+link('Orders','orders','secondary'):
           link('View cart','cart','secondary')+link('My orders','orders','secondary'))+'</div>'+
         (result.products.length?'<div class="filters section">'+input('productQuery','Search products')+
           select('productSort','Sort by',[['name','Name'],['low','Price low to high'],['high','Price high to low']])+
           '<label class="tick"><input type="checkbox" id="only-stock"> In stock</label></div>':'<p>No products are listed for direct order yet.</p>')+
         '<div class="grid section" id="product-grid">'+result.products.map((item,index)=>'<article class="card info" data-listing="'+index+'"><h3>'+escape(item.name)+'</h3><p>'+escape(item.description)+'</p><p>'+
           escape(amount(item)+(item.active?'':' · Unpublished'))+'</p>'+
-          (user?.role==='admin'?button('Edit product','data-product="'+index+'"','secondary'):
+          (hasOperationsAccess(user)?button('Edit product','data-product="'+index+'"','secondary'):
             link('View product','store/'+item.id,'secondary'))+'</article>').join('')+'</div>'+
         '<section class="section"><h2>Request a quote</h2><div class="grid">'+devotion.store.map(item=>
           '<article class="card info"><h3>'+escape(item.name)+'</h3><p>'+escape(item.description)+'</p>'+
@@ -902,10 +903,10 @@ async function shop(page,version,subpage) {
         }
         filter.oninput=sort.onchange=inStock.onchange=update
       }
-      if (user?.role==='admin') $('#add-product').onclick=()=>productForm()
+      if (hasOperationsAccess(user)) $('#add-product').onclick=()=>productForm()
       for (const control of main.querySelectorAll('[data-product]')) control.onclick=()=>{
         const product=result.products[Number(control.dataset.product)]
-        if (user?.role==='admin') productForm(product)
+        if (hasOperationsAccess(user)) productForm(product)
         else if (user) quantityForm(product)
         else auth('login',()=>quantityForm(product))
       }
@@ -932,7 +933,7 @@ async function shop(page,version,subpage) {
       panel.outerHTML=(subpage?breadcrumbs([['Store','store'],['Orders','orders'],[short(subpage)]]):'')+
         '<div class="grid section">'+orders.map((order,i)=>{
         const cancel=['Submitted','Confirmed'].includes(order.status)
-        const advance=user.role==='admin'&&['Submitted','Confirmed','Dispatched'].includes(order.status)
+        const advance=hasOperationsAccess(user)&&['Submitted','Confirmed','Dispatched'].includes(order.status)
         return '<article class="info card"><h3>'+short(order.id)+' · '+escape(order.status)+'</h3><p>'+escape(order.name)+' · '+money(order.total)+'</p><p>'+escape(order.address)+' · '+escape(order.pin)+'</p><ul>'+
           order.items.map(item=>'<li>'+escape(item.name)+' × '+item.quantity+'</li>').join('')+'</ul><div class="actions">'+
           (subpage?'':link('Open order','orders/'+order.id,'secondary'))+(advance?button({Submitted:'Confirm order',Confirmed:'Record dispatch',Dispatched:'Mark delivered'}[order.status],'data-order="'+i+'" data-action="advance"'):'')+
@@ -972,18 +973,18 @@ async function ritualEvents(version,subpage,step) {
     if (version!==renderNumber) return
     devotion=details
     if (subpage) return eventDetail(data.events.find(event=>event.id===subpage),step)
-    $('#events-panel').outerHTML=(user?.role==='admin'?button('Publish event','id="publish-event"'):'')+
+    $('#events-panel').outerHTML=(hasOperationsAccess(user)?button('Publish event','id="publish-event"'):'')+
       '<div class="grid section">'+data.events.map((event,i)=>{
         const temple=devotion.temples.find(x=>x.id===event.temple)
         return '<article class="info card"><h3>'+escape(event.title)+'</h3><p class="eyebrow">'+escape(event.day+' · '+(temple?.name||''))+'</p>'+
           '<p>'+escape(event.description)+'</p>'+
-          (user?.role==='admin'?button(event.active?'Unpublish':'Republish','data-event="'+i+'"','secondary'):
+          (hasOperationsAccess(user)?button(event.active?'Unpublish':'Republish','data-event="'+i+'"','secondary'):
             link('View event','events/'+event.id,'secondary'))+'</article>'
       }).join('')+'</div>'+(data.events.length?'':'<p>No temple events are scheduled yet.</p>')
-    if (user?.role==='admin') $('#publish-event').onclick=publishEvent
+    if (hasOperationsAccess(user)) $('#publish-event').onclick=publishEvent
     for (const control of main.querySelectorAll('[data-event]')) control.onclick=async()=>{
       const event=data.events[Number(control.dataset.event)]
-      if (user?.role!=='admin') return requestForm(event.kind,event.service,event)
+      if (!hasOperationsAccess(user)) return requestForm(event.kind,event.service,event)
       control.disabled=true
       try {await api('events/'+event.id,'PATCH',{active:!event.active});render()}
       catch(error){inform(error.message);control.disabled=false}
@@ -1082,10 +1083,10 @@ function productDetail(item) {
   main.innerHTML=breadcrumbs([['Store','store'],[item.name]])+heading('DEVOTIONAL STORE',escape(item.name),escape(item.description))+
     '<section class="card info detail-body"><h2>'+money(item.price)+'</h2><p>'+
     (item.active&&item.stock>0?item.stock+' in stock':'Unavailable')+'</p><p>Operations confirms delivery and any charges after you submit your order.</p><div class="actions">'+
-    (user?.role==='admin'?button('Edit product','id="product-action"'):item.active&&item.stock>0?button('Add to cart','id="product-action"'):'')+
+    (hasOperationsAccess(user)?button('Edit product','id="product-action"'):item.active&&item.stock>0?button('Add to cart','id="product-action"'):'')+
     link('View cart','cart','secondary')+'</div></section>'
   const action=$('#product-action')
-  if (action) action.onclick=()=>user?.role==='admin'?productForm(item):user?quantityForm(item):auth('login',()=>quantityForm(item))
+  if (action) action.onclick=()=>hasOperationsAccess(user)?productForm(item):user?quantityForm(item):auth('login',()=>quantityForm(item))
 }
 
 const adminTabs=[['pandits','Pandits'],['poojas','Poojas'],['events','Events'],['tours','Tour packages'],['stays','Stay packages'],['temples','Temples'],['library','Library'],['users','Users']]
@@ -1099,7 +1100,7 @@ function adminFieldValue(row,key){
   return row[key]
 }
 async function adminPage(version,section='pandits'){
-  if(user?.role!=='admin'){
+  if(!hasOperationsAccess(user)){
     main.innerHTML=heading('OPERATIONS','Admin panel','Sign in with an operations account to continue.')
     if(!user)main.insertAdjacentHTML('beforeend',button('Sign in','data-auth'))
     return
@@ -1141,7 +1142,7 @@ async function adminPage(version,section='pandits'){
       }
       const edit=row=>{
         if(events&&!row)return publishEvent()
-        const specs=users&&!row?[...fields,['email','Email','email'],['password','Initial password','password'],['role','Role','devotee,pandit']]:fields
+        const specs=users&&!row?[...fields,['email','Email','email'],['password','Initial password','password'],['role','Role',user.role==='superadmin'?'devotee,pandit,admin':'devotee,pandit']]:fields
         const body=specs.map(([key,title,type])=>{
           const value=adminFieldValue(row||{},key)??''
           if(type==='textarea')return '<label>'+escape(title)+'<textarea name="'+key+'" rows="5">'+escape(value)+'</textarea></label>'
@@ -1168,6 +1169,14 @@ async function adminPage(version,section='pandits'){
 }
 function render() {
   const version=++renderNumber
+  if(user?.passwordChangeNeeded){
+    $('#nav').innerHTML=''
+    $('#account').textContent='Account'
+    main.innerHTML=heading('ACCOUNT SETUP','Change your initial password','Choose a new password of at least 12 characters before opening the admin panel.')+
+      '<section class="card info detail-body" id="change-initial-password">'+formBody(input('password','New password',{type:'password',minlength:12}),'Set password')+'</section>'
+    submitForm(async values=>{({user}=await api('change-initial-password','POST',values))},()=>{location.hash='admin';render()},$('#change-initial-password'))
+    return
+  }
   let [page,subpage,step,extra]=(location.hash.slice(1)||'home').split('/')
   if (page==='daan'&&!extra) {
     subpage=subpage?'daan-'+subpage:undefined
@@ -1180,7 +1189,7 @@ function render() {
     history.replaceState(history.state,'','#panchang')
   }
   if (extra&&!(page==='library'&&subpage==='scriptures')) return missingPage('home','Home')
-  const items=user?.role==='admin'?[...nav,['requests','Dashboard'],['admin','Admin']]:user?.role==='pandit'?[...nav,['requests','Dashboard']]:nav
+  const items=hasOperationsAccess(user)?[...nav,['requests','Dashboard'],['admin','Admin']]:user?.role==='pandit'?[...nav,['requests','Dashboard']]:nav
   $('#nav').innerHTML=items.map(([path,label])=>'<a href="#'+path+'" '+(page===path?'aria-current="page"':'')+'>'+label+'</a>').join('')
   $('#account').textContent=user?'Account':'Sign in'
   if (!page||page==='home') home()

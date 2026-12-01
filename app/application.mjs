@@ -1,4 +1,4 @@
-import { managedCatalog, staffCatalogFields, staffContent } from './admin.mjs'
+import { managedCatalog, hasOperationsAccess, staffCatalogFields, staffContent } from './admin.mjs'
 import { devotionalApi, topics } from './devotional.mjs'
 import { retailApi } from './retail.mjs'
 import { solarCities, solarTimes } from './solar.mjs'
@@ -79,7 +79,8 @@ function href(data, key, required = true) {
   } catch {}
   fail(400, 'Enter an HTTPS link.')
 }
-const view = ({id,name,email,role}) => ({id,name,email,role})
+const passwordChangeNeeded=user=>Boolean(user?.password?.startsWith('temporary$'))
+const view = ({id,name,email,role,password}) => ({id,name,email,role,...(passwordChangeNeeded({password})?{passwordChangeNeeded:true}:{})})
 const requestView = row => ({...row, details:JSON.parse(row.details),history:JSON.parse(row.history)})
 function booking(catalog, kind, input, topics) {
   const name = field(input,'name',100,true)
@@ -168,12 +169,12 @@ async function transition(db, row, input, user) {
   if (['Cancelled','Delivered','Completed','Resolved'].includes(status) ||
     (kind === 'pooja' && status === 'Video ready' && !details.deliver)) fail(409,'This request is closed.')
   if (input.action === 'cancel') {
-    if (!((user.role === 'devotee' && status === 'Requested') || user.role === 'admin')) fail(403,'Cancellation is unavailable.')
+    if (!((user.role === 'devotee' && status === 'Requested') || hasOperationsAccess(user))) fail(403,'Cancellation is unavailable.')
     return 'Cancelled'
   }
   if (user.role === 'devotee') fail(403,'Only staff can advance requests.')
-  if (kind === 'support' && user.role !== 'admin') fail(403,'Support is handled by operations.')
-  if (kind === 'pooja' && ['Video ready','Prasad packed','Dispatched'].includes(status) && user.role !== 'admin') fail(403,'Dispatch is handled by operations.')
+  if (kind === 'support' && !hasOperationsAccess(user)) fail(403,'Support is handled by operations.')
+  if (kind === 'pooja' && ['Video ready','Prasad packed','Dispatched'].includes(status) && !hasOperationsAccess(user)) fail(403,'Dispatch is handled by operations.')
   const next = statuses[kind][statuses[kind].indexOf(status)+1]
   if (next === 'Assigned') row.assigned = user.role === 'pandit' ? user.id : field(input,'assignee',80,true)
   if (next === 'Assigned' && !(await db.prepare("SELECT id FROM users WHERE id=? AND role='pandit'").get(row.assigned))) fail(400,'Select a Pandit account.')
@@ -196,12 +197,17 @@ async function transition(db, row, input, user) {
   return next
 }
 
-export function createApplication({db,catalog:baseCatalog,staffCode={},google,verifyLegacy,secure=false,passwordRounds=600000,authThrottle}) {
+export function createApplication({db,catalog:baseCatalog,staffCode={},google,verifyLegacy,secure=false,passwordRounds=600000,authThrottle,superadminBootstrap}) {
   const secureCookie=secure?'; Secure':''
   async function setSession(res, user) {
     const token = random(32)
     await db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now())
-    await db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(await tokenHash(token),user.id,Date.now()+86400000)
+    const digest=await tokenHash(token)
+    const expires=Date.now()+86400000
+    if(passwordChangeNeeded(user)){
+      const inserted=await db.prepare('INSERT INTO sessions SELECT ?,id,? FROM users WHERE id=? AND password=?').run(digest,expires,user.id,user.password)
+      if(!inserted.changes)fail(401,'Sign in again with your new password.')
+    }else await db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(digest,user.id,expires)
     res.appendHeader('Set-Cookie', 'avantika=' + token + '; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400'+secureCookie)
   }
   async function establish(res,user) {
@@ -223,6 +229,18 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
       const token = req.headers.cookie?.match(/(?:^|; )avantika=([a-f0-9]{64})(?:;|$)/)?.[1]
       const user = token && await db.prepare('SELECT users.* FROM users JOIN sessions ON users.id=sessions.owner WHERE token=? AND expires>?').get(await tokenHash(token),Date.now())
       if (method === 'GET' && path === '/api/session') return send(res,{user:user ? view(user) : null,googleSignIn:google?.available(req)||false})
+      if(path==='/api/change-initial-password'&&method==='POST'){
+        if(!passwordChangeNeeded(user))fail(403,'No initial password change is pending.')
+        const input=await read(req)
+        const password=field(input,'password',128,true)
+        if(password.length<12||await verify(password,user.password.slice(10),verifyLegacy))fail(400,'Choose a different password with at least 12 characters.')
+        const next=await hash(password,passwordRounds)
+        const changed=await db.prepare('UPDATE users SET password=? WHERE id=? AND password=?').run(next,user.id,user.password)
+        if(!changed.changes)fail(409,'This password has already been changed.')
+        await db.prepare('DELETE FROM sessions WHERE owner=?').run(user.id)
+        return await establish(res,{...user,password:next})
+      }
+      if(passwordChangeNeeded(user)&&path!=='/api/logout')fail(403,'Change the initial password to continue.')
       if (method === 'GET' && ['/api/login/google','/api/login/google/callback'].includes(path)) {
         if (!google?.available(req)) fail(503,'Google sign-in is unavailable at this address.')
         if (path.endsWith('/callback')) return await google.finish(req,res,url,setSession)
@@ -239,11 +257,19 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
         const password = field(input,'password',128,true)
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400,'Enter a valid email.')
         if (authThrottle) await authThrottle(req,path,email)
-        const existing = await db.prepare('SELECT * FROM users WHERE email=?').get(email)
+        let existing = await db.prepare('SELECT * FROM users WHERE email=?').get(email)
+        const bootstrapMatches=Boolean(superadminBootstrap?.digest&&email===superadminBootstrap.email)
         if (path.endsWith('login')) {
-          if (!existing?.password || !(await verify(password,existing.password,verifyLegacy))) fail(401,'Email or password is incorrect.')
+          if(!existing&&bootstrapMatches&&await verify(password,superadminBootstrap.digest,verifyLegacy)){
+            await db.prepare('INSERT INTO users VALUES (?,?,?,?,?) ON CONFLICT(email) DO NOTHING')
+              .run(randomUUID(),'Super Admin',email,'temporary$'+superadminBootstrap.digest,'superadmin')
+            existing=await db.prepare('SELECT * FROM users WHERE email=?').get(email)
+          }
+          const stored=existing?.password
+          if (!stored || !(await verify(password,passwordChangeNeeded(existing)?stored.slice(10):stored,verifyLegacy))) fail(401,'Email or password is incorrect.')
           return await establish(res,existing)
         }
+        if(bootstrapMatches)fail(409,'This email is unavailable for registration.')
         if (existing) fail(409,'This email already has an account.')
         if (password.length < (secure?12:8)) fail(400,secure?'Use at least 12 characters for your password.':'Use at least eight characters for your password.')
         const role = ['admin','pandit'].includes(input.role) ? input.role : 'devotee'
@@ -257,7 +283,7 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
       const {catalog,topics:activeTopics}=needsCatalog?await managedCatalog(db,baseCatalog,topics):{catalog:baseCatalog,topics}
       if(path==='/api/catalog'&&method==='GET')return send(res,catalog)
       if(path.startsWith('/api/admin/')){
-        if(user?.role!=='admin')fail(403,'Operations access is required.')
+        if(!hasOperationsAccess(user))fail(403,'Operations access is required.')
         const section=path.split('/').at(-1)
         if(section==='users'){
           if(method==='GET'){
@@ -271,6 +297,8 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
             const name=field(input,'name',100,true)
             if(method==='PATCH'){
               const id=field(input,'id',80,true)
+              const target=await db.prepare('SELECT role FROM users WHERE id=?').get(id)
+              if(target?.role==='superadmin'||(target?.role==='admin'&&user.role!=='superadmin'))fail(403,'This account is managed by a Super Admin.')
               const changed=await db.prepare('UPDATE users SET name=? WHERE id=?').run(name,id)
               if(!changed.changes)fail(404,'User not found.')
               return send(res,{id})
@@ -278,7 +306,8 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
             const email=field(input,'email',180,true).toLowerCase()
             const password=field(input,'password',128,true)
             const role=field(input,'role',20,true)
-            if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||!['devotee','pandit'].includes(role))fail(400,'Enter a valid email, at least 12 password characters, and a supported role.')
+            if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||!['devotee','pandit',...(user.role==='superadmin'?['admin']:[])].includes(role))fail(400,'Enter a valid email, at least 12 password characters, and a supported role.')
+            if(email===superadminBootstrap?.email)fail(409,'This email is unavailable for registration.')
             const id=randomUUID()
             const inserted=await db.prepare('INSERT INTO users VALUES (?,?,?,?,?) ON CONFLICT(email) DO NOTHING').run(id,name,email,await hash(password,passwordRounds),role)
             if(!inserted.changes)fail(409,'This email already has an account.')
@@ -300,12 +329,12 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
         return send(res,{id},method==='POST'?201:200)
       }
       if (path==='/api/events' && method==='GET') {
-        const events=user?.role==='admin'?await db.prepare('SELECT * FROM ritual_events ORDER BY day LIMIT 200').all():
+        const events=hasOperationsAccess(user)?await db.prepare('SELECT * FROM ritual_events ORDER BY day LIMIT 200').all():
           await db.prepare('SELECT * FROM ritual_events WHERE active=1 AND day>=? ORDER BY day LIMIT 100').all(today())
         return send(res,{events})
       }
       if (path==='/api/events' && method==='POST') {
-        if (user?.role!=='admin') fail(403,'Operations access is required.')
+        if (!hasOperationsAccess(user)) fail(403,'Operations access is required.')
         const values=await read(req)
         const {kind,service,temple}=values
         const options=kind==='pooja'?catalog.rituals:kind==='chadhava'?topics.chadhava:[]
@@ -316,7 +345,7 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
         return send(res,{id},201)
       }
       if (path.startsWith('/api/events/') && method==='PATCH') {
-        if (user?.role!=='admin') fail(403,'Operations access is required.')
+        if (!hasOperationsAccess(user)) fail(403,'Operations access is required.')
         const input=await read(req)
         const {active}=input
         if(Object.hasOwn(input,'title')){
@@ -343,10 +372,10 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
       if (path === '/api/requests' && method === 'GET') {
         const query = 'SELECT * FROM requests '
         const sort = ' ORDER BY created DESC'
-        const rows = user.role === 'admin' ? await db.prepare(query+sort).all() : user.role === 'pandit'
+        const rows = hasOperationsAccess(user) ? await db.prepare(query+sort).all() : user.role === 'pandit'
           ? await db.prepare(query+"WHERE assigned=? OR (assigned IS NULL AND status='Requested' AND kind!='support')"+sort).all(user.id)
           : await db.prepare(query+'WHERE owner=?'+sort).all(user.id)
-        const staff = user.role === 'admin' ? await db.prepare("SELECT id,name FROM users WHERE role='pandit' ORDER BY name").all() : []
+        const staff = hasOperationsAccess(user) ? await db.prepare("SELECT id,name FROM users WHERE role='pandit' ORDER BY name").all() : []
         return send(res,{requests:rows.map(row => {
           const value = requestView(row)
           if (user.role === 'pandit' && !row.assigned) value.details = {date:value.details.date}
