@@ -108,13 +108,31 @@ function panditProfiles() {
     pandits.map(pandit => '<article class="card pandit-card"><div class="pandit-portrait '+pandit.photo+'"><img src="/'+pandit.photo+'.jpg" alt="AI-generated portrait of '+pandit.name+'"></div>'+
       '<div><h3>'+pandit.name+'</h3><p class="eyebrow">'+pandit.topics+'</p><p>'+pandit.intro+'</p></div></article>').join('')+'</div></section>'
 }
+function tourCards() {
+  return catalog.rituals.filter(item=>item.tour).map(item=>
+    '<article class="card info tour-card"><p class="eyebrow">'+escape(item.tour.category+' · '+item.tour.duration)+'</p><h3>'+escape(item.name)+'</h3>'+
+    '<p>'+escape(item.place)+'</p><div class="actions">'+link('View itinerary','poojas/'+item.id,'secondary')+
+    link('Request tour','poojas/'+item.id+'/book','primary')+'</div></article>').join('')
+}
+function homeTours() {
+  return '<section class="section" aria-labelledby="tour-heading"><div class="section-top"><h2 id="tour-heading">Tour packages</h2>'+
+    link('View all packages','poojas/packages','secondary')+'</div><div class="actions tour-controls">'+
+    button('Previous','data-tour-scroll="-1" aria-controls="home-tours"','secondary')+
+    button('Next','data-tour-scroll="1" aria-controls="home-tours"','secondary')+'</div>'+
+    '<div class="tour-carousel" id="home-tours" tabindex="0" aria-label="Tour packages carousel">'+tourCards()+'</div></section>'
+}
 function home() {
   const quick = [['poojas','Book a Pooja'],['panchang','Panchang'],['astrology','Kundli & Milan'],['jaap','Jaap Mala'],['library','Ritual Guides'],['consult','Consult an Acharya'],['requests','My Requests'],['mandir','My Mandir'],['temples','Temple Directory'],['chadhava','Chadhava'],['devotional','Devotional Library'],['community','Community'],['store','Store']]
   main.innerHTML = '<div class="welcome"><p>'+icon('pin')+' Ujjain, Madhya Pradesh</p><span>'+new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeZone:'Asia/Kolkata'}).format(new Date())+'</span></div>'+
     '<section class="hero"><div class="hero-copy"><p class="eyebrow">POOJA ON YOUR BEHALF</p><h1>Bring the sacred<br>closer to home.</h1><p>Request a pooja in Ujjain, follow your Sankalp from anywhere, and receive a complimentary ritual video.</p><div class="actions">'+link('Explore poojas','poojas','primary gold')+link('Plan a visit','library/pilgrimage','hero-link')+'</div></div><div class="hero-image" role="img" aria-label="Illustration of a sandstone temple at dawn"></div></section>'+
     '<div class="benefits"><span>'+icon('check')+' Complimentary ritual video</span><span>'+icon('check')+' Free Prasad</span><span>'+icon('check')+' Delivery within India</span></div>'+
-    '<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>'+
+    homeTours()+'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>'+
     '<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>'+panditProfiles()
+  const track=$('#home-tours')
+  const first=track.firstElementChild
+  for(const control of main.querySelectorAll('[data-tour-scroll]'))control.onclick=()=>{
+    track.scrollBy({left:Number(control.dataset.tourScroll)*(first.offsetWidth+12),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+  }
 }
 function poojas() {
   const unique=values=>[...new Set(values)].sort((a,b)=>a.localeCompare(b))
@@ -440,9 +458,10 @@ function requestForm(kind, service, event, inline=false,venue) {
   if (['pooja','chadhava'].includes(kind)) fields+='<div class="pair">'+
     select('participants','Participation',['Individual','Family'])+
     '<div id="family-fields" hidden>'+input('family','Additional family names',{required:false})+'</div></div>'
-  if(ritual?.stayPackage)fields+=input('guests','Number of guests',{type:'number',min:1,max:30,value:1})+
+  const trip=ritual?.stayPackage||ritual?.tour
+  if(trip)fields+=input('guests','Number of guests',{type:'number',min:1,max:30,value:1})+
     input('date','Preferred arrival date',{type:'date',value:today(),min:today()})+select('language','Priest language',['Hindi','English','Sanskrit'])+
-    input('gotra','Gotra',{required:false})+area('sankalp','Sankalp or intention')+area('packageNotes','Pooja, room or meal preferences',false)
+    input('gotra','Gotra',{required:false})+area('sankalp','Sankalp or intention',!ritual.tour)+area('packageNotes','Pickup, room, meal or pooja preferences',false)
   else if (ritual) fields += select('mode','Booking mode',[['proxy','Pooja on your behalf'],['visit','In-person visit']])+
     '<div class="pair">'+input('date','Preferred date',{type:'date',value:event?.day||today(),min:today()})+select('language','Priest language',['Hindi','English','Sanskrit'])+'</div>'+
     '<div class="pair">'+input('gotra','Gotra',{required:false})+input('nakshatra','Nakshatra',{required:false})+input('rashi','Rashi',{required:false})+'</div>'+
@@ -475,7 +494,7 @@ function requestForm(kind, service, event, inline=false,venue) {
       participation.onchange()
     }
     if (event&&ritual) $('input[name=date]',root).readOnly=true
-    if (ritual&&!ritual.stayPackage) {
+    if (ritual&&!trip) {
       const mode = $('select[name=mode]',root)
       const delivery = $('input[name=deliver]',root)
       const updateQuote = () => {
@@ -494,7 +513,7 @@ function requestForm(kind, service, event, inline=false,venue) {
       mode.onchange = delivery.onchange = updateQuote
       updateQuote()
     }
-    submitForm(values=>api('requests','POST',{id,kind,service,...values,...(ritual?.stayPackage?{mode:'visit'}:{}),campaign:event?.id,venue:venue?.id,deliver:values.deliver==='on',amount:Number(values.amount)}),()=>{
+    submitForm(values=>api('requests','POST',{id,kind,service,...values,...(trip?{mode:'visit'}:{}),campaign:event?.id,venue:venue?.id,deliver:values.deliver==='on',amount:Number(values.amount)}),()=>{
       if (!inline) dialog.close()
       inform('Request submitted. Reference '+short(id)+'.')
       location.hash='requests/'+id
@@ -956,7 +975,8 @@ function bookingPage(crumbs,title,summary,kind,service,event,venue) {
   requestForm(kind,service,event,true,venue)
 }
 function stayPackages() {
-  main.innerHTML=breadcrumbs([['Poojas','poojas'],['Ujjain stay packages']])+heading('UJJAIN & OMKARESHWAR','Ujjain stay packages','Choose General, Semi-private, or Luxury for your pooja and darshan trip.')+
+  main.innerHTML=breadcrumbs([['Poojas','poojas'],['Ujjain stay packages']])+heading('PILGRIMAGE & HERITAGE','Tour packages','Compare itineraries and request a quote for your group.')+
+    '<div class="grid">'+tourCards()+'</div><h2 class="section">Ujjain pooja and stay packages</h2>'+
     '<section class="card info detail-body"><h2>Included in every package</h2><p>Pooja in Ujjain, one night in a room, two meals per guest, and darshan in Ujjain and Omkareshwar.</p><h3>Suggested itinerary</h3><ol class="steps"><li>Arrive in Ujjain, check in, attend the pooja and visit local temples as time allows.</li><li>Visit Omkareshwar for darshan and confirm your return or onward travel with the team.</li></ol><p>Temple access follows local schedules. The team confirms room arrangements, transfers, meal timing and pricing.</p></section>'+
     '<div class="grid section">'+catalog.rituals.filter(item=>item.stayPackage).map(item=>
       '<article class="card info"><h3>'+escape(item.stayPackage.tier)+'</h3><p>'+escape(item.description)+'</p>'+
@@ -967,6 +987,17 @@ function ritualDetail(id,step) {
   const ritual=catalog.rituals.find(item=>item.id===id)
   if (!ritual||(step&&step!=='book')) return missingPage('poojas','All poojas')
   const route='poojas/'+ritual.id
+  if(ritual.tour){
+    const chain=[['Poojas','poojas'],['Tour packages','poojas/packages'],[ritual.name,step?route:null]]
+    const summary=ritual.tour.duration+' · '+ritual.place
+    if(step)return bookingPage(chain,'Request '+ritual.name,summary,'pooja',ritual.id)
+    main.innerHTML=breadcrumbs(chain)+heading(escape(ritual.tour.category),escape(ritual.name),escape(summary))+
+      '<section class="card info detail-body"><p>'+escape(ritual.description)+'</p><h2>Suggested itinerary</h2><ol class="steps">'+
+      ritual.tour.itinerary.map(step=>'<li>'+escape(step)+'</li>').join('')+'</ol><h2>Quote on request</h2>'+
+      '<p>Tell us your travel dates, group size and preferences. The team confirms availability, transport, room and meal inclusions, and price before you book.</p>'+
+      link('Request tour',route+'/book','primary')+'</section>'
+    return
+  }
   if(ritual.stayPackage){
     const chain=[['Poojas','poojas'],['Ujjain stay packages','poojas/packages'],[ritual.name,step?route:null]]
     const summary='Pooja, room for one night, two meals per guest, Ujjain darshan and Omkareshwar darshan. Quote on request.'

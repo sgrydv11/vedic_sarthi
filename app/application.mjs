@@ -93,11 +93,11 @@ function booking(catalog, kind, input) {
   if (kind === 'pooja') {
     const ritual = catalog.rituals.find(item => item.id === input.service)
     if (!ritual) fail(400,'Choose a ritual.')
-    if(ritual.stayPackage){
+    if(ritual.stayPackage||ritual.tour){
       const guests=Number(field(input,'guests',2,true))
       if(!Number.isInteger(guests)||guests<1||guests>30)fail(400,'Enter a guest count from 1 to 30.')
-      return [ritual.name,{name,...participation,mode:'visit',date:date(input,'date',true),package:ritual.stayPackage.tier,guests,
-        gotra:field(input,'gotra',80),sankalp:field(input,'sankalp',1000,true),language:field(input,'language',30,true),
+      return [ritual.name,{name,...participation,mode:'visit',date:date(input,'date',true),package:ritual.stayPackage?.tier||ritual.name,guests,
+        gotra:field(input,'gotra',80),sankalp:field(input,'sankalp',1000,!ritual.tour),language:field(input,'language',30,true),
         preferences:field(input,'packageNotes',1000),fee:null,total:null}]
     }
     const venueId=field(input,'venue',50)
