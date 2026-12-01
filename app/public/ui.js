@@ -617,25 +617,28 @@ function sortRequests(rows,order){
   }
   return [...rows].sort(compare[order]||compare.relevant)
 }
-function operationsQueue(rows){
+function operationsQueue(rows,statuses){
   const filterOptions=[['','All types'],...Object.entries(requestTypes)]
+  const statusOptions=[['','All statuses'],...[...new Set([...statuses,...rows.map(row=>row.status)])].map(status=>[status,status])]
   const sortOptions=[['relevant','Relevance'],['newest','Newest submitted'],['oldest','Oldest submitted'],['earliest','Earliest scheduled'],['latest','Latest scheduled']]
   main.lastElementChild.outerHTML='<div class="filters">'+select('requestType','Request type',filterOptions)+
+    select('requestStatus','Status',statusOptions)+
     select('requestSort','Sort by',sortOptions)+'</div><p id="request-count" role="status"></p><div class="request-grid" id="request-results"></div>'
-  const type=$('[name=requestType]',main),sort=$('[name=requestSort]',main)
+  const type=$('[name=requestType]',main),status=$('[name=requestStatus]',main),sort=$('[name=requestSort]',main)
   const key='operations-queue:'+user.id
   const preferences=localRead(key,{})
   if(filterOptions.some(([id])=>id===preferences.type))type.value=preferences.type
+  if(statusOptions.some(([id])=>id===preferences.status))status.value=preferences.status
   if(sortOptions.some(([id])=>id===preferences.sort))sort.value=preferences.sort
   const draw=()=>{
-    const filtered=rows.filter(row=>!type.value||requestType(row)===type.value)
+    const filtered=rows.filter(row=>(!type.value||requestType(row)===type.value)&&(!status.value||row.status===status.value))
     const results=sortRequests(filtered,sort.value)
     $('#request-count').textContent=results.length+' of '+rows.length+' requests'
     $('#request-results').innerHTML=results.map(row=>requestCard(row)).join('')||
-      '<p>'+(rows.length?'No requests match this type.':'No requests yet.')+'</p>'
-    localWrite(key,{type:type.value,sort:sort.value})
+      '<p>'+(rows.length?'No requests match these filters.':'No requests yet.')+'</p>'
+    localWrite(key,{type:type.value,status:status.value,sort:sort.value})
   }
-  type.onchange=sort.onchange=draw
+  type.onchange=status.onchange=sort.onchange=draw
   draw()
 }
 const actions = {
@@ -683,7 +686,7 @@ async function requests(version,id) {
         '<div class="detail-body">'+requestCard(row,true)+'</div>'
       return
     }
-    if(hasOperationsAccess(user))return operationsQueue(queue)
+    if(hasOperationsAccess(user))return operationsQueue(queue,data.statuses||[])
     main.lastElementChild.outerHTML = queue.length ? '<div class="request-grid">'+queue.map(row=>requestCard(row)).join('')+'</div>' : '<div class="card info"><p>No requests yet.</p>'+(isStaff?'':link('Explore poojas','poojas'))+'</div>'
   } catch (e) { if (renderNumber===version) main.lastElementChild.textContent=e.message }
 }

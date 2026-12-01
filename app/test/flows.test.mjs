@@ -212,7 +212,8 @@ test('devotee, Pandit and operations complete a proxy pooja', async t => {
   const tourRequest=(await call('requests','GET',null,devotee.cookie)).requests.find(row=>row.id===tourId)
   assert.equal(tourRequest.details.package,'Ujjain Darshan')
   assert.equal(tourRequest.requestType,'tour')
-  const operationsQueue=(await call('requests','GET',null,operations.cookie)).requests
+  const {requests:operationsQueue,statuses:queueStatuses}=await call('requests','GET',null,operations.cookie)
+  for(const status of ['Requested','Completed','Cancelled','Assigned','Delivered','Resolved'])assert.ok(queueStatuses.includes(status))
   assert.equal(operationsQueue.find(row=>row.id===packageId).requestType,'stay')
   assert.equal(operationsQueue.find(row=>row.id===tourId).requestType,'tour')
   assert.equal(operationsQueue.find(row=>row.id===id).requestType,'pooja')

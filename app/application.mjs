@@ -38,6 +38,7 @@ const statuses = {
   astrology: ['Requested', 'Assigned', 'Completed'],
   support: ['Requested', 'Resolved']
 }
+const requestStatuses = [...new Set(Object.values(statuses).flat()),'Cancelled']
 function fail(status, message) { throw Object.assign(new Error(message), { status }) }
 function send(res, value, status = 200) {
   res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
@@ -447,7 +448,7 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
           }else value.requestType=row.kind
           if (user.role === 'pandit' && !row.assigned) value.details = {date:value.details.date}
           return value
-        }),staff})
+        }),staff,...(hasOperationsAccess(user)?{statuses:requestStatuses}:{})})
       }
       if (path === '/api/requests' && method === 'POST') {
         if (user.role !== 'devotee') fail(403,'Use a devotee account to submit a request.')
