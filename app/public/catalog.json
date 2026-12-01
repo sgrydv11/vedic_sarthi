@@ -1276,7 +1276,12 @@
         "image": {
           "path": "tour-ujjain-darshan.jpg",
           "alt": "Illustrated guide showing Mahakaleshwar, Harsiddhi Mata and Kaal Bhairav"
-        }
+        },
+        "highlights": [
+          "Mahakaleshwar and Mahakal Lok",
+          "Harsiddhi Mata and Kaal Bhairav",
+          "Evening stop at Ram Ghat, time permitting"
+        ]
       }
     },
     {
@@ -1302,7 +1307,12 @@
         "image": {
           "path": "tour-ujjain-overnight.jpg",
           "alt": "Illuminated temple in Ujjain at dusk"
-        }
+        },
+        "highlights": [
+          "Day 1 · Mahakaleshwar and Mahakal Lok",
+          "Overnight stay, subject to the quote",
+          "Day 2 · Harsiddhi, Kaal Bhairav and Ram Ghat"
+        ]
       }
     },
     {
@@ -1328,7 +1338,12 @@
         "image": {
           "path": "tour-ujjain-omkareshwar.jpg",
           "alt": "Omkareshwar temples and colorful boats on the Narmada"
-        }
+        },
+        "highlights": [
+          "Day 1 · Mahakaleshwar darshan in Ujjain",
+          "Day 2 · Omkareshwar Jyotirlinga on the Narmada",
+          "Optional Mamleshwar stop"
+        ]
       }
     },
     {
@@ -1370,6 +1385,11 @@
             "title": "Day 7 · Departure",
             "description": "Leave the last day flexible for the return drive and agreed drop-off."
           }
+        ],
+        "highlights": [
+          "Ujjain darshan and a stop in Indore",
+          "Mandu’s monuments and the Maheshwar ghats",
+          "Omkareshwar before the return journey"
         ]
       }
     },
@@ -1400,6 +1420,11 @@
             "title": "Day 4 · Ujjain",
             "description": "Plan Mahakaleshwar darshan and time at Mahakal Lok before your return or onward transfer."
           }
+        ],
+        "highlights": [
+          "Mandu’s Jahaz Mahal complex",
+          "Bhopal and the Sanchi monuments",
+          "Mahakaleshwar and Mahakal Lok before departure"
         ]
       }
     },
@@ -1426,6 +1451,11 @@
             "title": "Day 2 · Omkareshwar",
             "description": "Travel to Omkareshwar for Jyotirlinga darshan, with an optional Mamleshwar stop if time permits. Meet at the agreed point for the return journey."
           }
+        ],
+        "highlights": [
+          "Group travel from Mumbai by arrangement",
+          "Ujjain darshan on the first day at destination",
+          "Omkareshwar darshan and return transfer"
         ]
       }
     },
@@ -1460,6 +1490,11 @@
             "title": "Day 5 · Return journey",
             "description": "Check out and transfer to your confirmed departure point."
           }
+        ],
+        "highlights": [
+          "Travel to Tirupati and check in if included",
+          "Tirumala darshan subject to official availability",
+          "Optional Padmavathi Temple or Kapila Theertham"
         ]
       }
     }
