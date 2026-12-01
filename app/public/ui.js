@@ -24,6 +24,8 @@ const paths = {
  list:'M6 3h12v18H6Z M9 8h6 M9 12h6 M9 16h4',
  pin:'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
  search:'M10 17a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z M15 15l5 5',
+ eye:'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+ eyeOff:'M3 3l18 18 M10 6.2c.6-.1 1.3-.2 2-.2 6.4 0 10 6 10 6a15 15 0 0 1-3 3.3 M6 7.7A15 15 0 0 0 2 12s3.6 6 10 6c1.5 0 2.8-.3 4-.8',
  check:'m4 12 5 5L20 6',
  sun:'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M19 5l-1 1 M6 18l-1 1'
 }
@@ -50,9 +52,26 @@ function open(title, html, wiring) {
   wiring?.()
   if (!dialog.open) dialog.showModal()
 }
-function input(name,label,{type='text',required=true,value='',min='',max='',hint=''}={}) {
+let passwordFieldCount=0
+function input(name,label,{type='text',required=true,value='',min='',max='',hint='',autocomplete='new-password',minlength=0}={}) {
+  if(type==='password'){
+    const id='password-field-'+ ++passwordFieldCount
+    return '<div class="password-field"><label for="'+id+'">'+escape(label)+'</label><div class="password-control">'+
+      '<input id="'+id+'" name="'+name+'" type="password" autocomplete="'+autocomplete+'" value="'+escape(value)+'" '+(required?'required ':'')+
+      (minlength?'minlength="'+minlength+'" ':'')+'><button type="button" class="password-toggle" aria-label="Show password" aria-controls="'+id+'">'+icon('eye')+'</button>'+
+      '</div>'+(hint?'<small>'+escape(hint)+'</small>':'')+'</div>'
+  }
   return '<label>'+escape(label)+'<input name="'+name+'" type="'+type+'" value="'+escape(value)+'" '+(required?'required ':'')+(min?'min="'+min+'" ':'')+(max?'max="'+max+'" ':'')+(type==='number'?'step="1" ':'')+'>'+ (hint?'<small>'+escape(hint)+'</small>':'')+'</label>'
 }
+document.addEventListener('click',event=>{
+  const toggle=event.target.closest('.password-toggle')
+  if(!toggle)return
+  const field=document.getElementById(toggle.getAttribute('aria-controls'))
+  const show=field.type==='password'
+  field.type=show?'text':'password'
+  toggle.setAttribute('aria-label',show?'Hide password':'Show password')
+  toggle.innerHTML=icon(show?'eyeOff':'eye')
+})
 function area(name,label,required=true) {
   return '<label>'+escape(label)+'<textarea name="'+name+'" rows="3" maxlength="1500" '+(required?'required':'')+'></textarea></label>'
 }
@@ -81,7 +100,7 @@ function submitForm(task, complete, root=modal) {
 function formBody(fields, label) { return '<form>'+fields+'<p class="form-error" role="alert"></p>'+button(label,'type="submit"')+'</form>' }
 function auth(mode='login', continuation) {
   const creating = mode === 'register'
-  const fields = (creating ? input('name','Name') : '')+input('email','Email',{type:'email'})+input('password','Password',{type:'password',hint:creating?'At least eight characters. Hosted accounts require 12.':''})+
+  const fields = (creating ? input('name','Name') : '')+input('email','Email',{type:'email'})+input('password','Password',{type:'password',autocomplete:creating?'new-password':'current-password',hint:creating?'At least eight characters. Hosted accounts require 12.':''})+
     (creating?select('role','Account type',[['devotee','Devotee'],['pandit','Pandit'],['admin','Operations']])+'<div id="staffCode" hidden>'+input('code','Staff registration code',{required:false})+'</div>':'')
   const googleOption = googleSignIn && !creating
     ? '<a class="secondary google-signin" href="/api/login/google?returnTo='+encodeURIComponent(location.hash.slice(1))+'">Sign in with Google</a>'
