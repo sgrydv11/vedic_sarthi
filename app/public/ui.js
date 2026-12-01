@@ -121,6 +121,7 @@ function poojas() {
   const locations=catalog.rituals.flatMap(item=>item.locations||[])
   const all=(label,values)=>[['',label],...unique(values)]
   main.innerHTML=heading('RITUAL CATALOG','Find a pooja','Explore rituals by category, state, city or temple.')+
+    '<p>'+link('Compare Ujjain stay packages','poojas/packages','primary')+'</p>'+
     '<div class="filters"><label class="search">'+icon('search')+'<input id="search" aria-label="Search poojas" placeholder="Search pooja or venue"></label>'+
     select('category','Category',all('All categories',catalog.rituals.map(item=>item.category)))+
     select('state','State',all('All states',locations.map(location=>location.state)))+
@@ -439,7 +440,10 @@ function requestForm(kind, service, event, inline=false,venue) {
   if (['pooja','chadhava'].includes(kind)) fields+='<div class="pair">'+
     select('participants','Participation',['Individual','Family'])+
     '<div id="family-fields" hidden>'+input('family','Additional family names',{required:false})+'</div></div>'
-  if (ritual) fields += select('mode','Booking mode',[['proxy','Pooja on your behalf'],['visit','In-person visit']])+
+  if(ritual?.stayPackage)fields+=input('guests','Number of guests',{type:'number',min:1,max:30,value:1})+
+    input('date','Preferred arrival date',{type:'date',value:today(),min:today()})+select('language','Priest language',['Hindi','English','Sanskrit'])+
+    input('gotra','Gotra',{required:false})+area('sankalp','Sankalp or intention')+area('packageNotes','Pooja, room or meal preferences',false)
+  else if (ritual) fields += select('mode','Booking mode',[['proxy','Pooja on your behalf'],['visit','In-person visit']])+
     '<div class="pair">'+input('date','Preferred date',{type:'date',value:event?.day||today(),min:today()})+select('language','Priest language',['Hindi','English','Sanskrit'])+'</div>'+
     '<div class="pair">'+input('gotra','Gotra',{required:false})+input('nakshatra','Nakshatra',{required:false})+input('rashi','Rashi',{required:false})+'</div>'+
     area('sankalp','Sankalp or intention')+'<div id="delivery-options"><label class="tick"><input name="deliver" type="checkbox"> Send free Prasad to an address in India</label><div id="shipping" hidden>'+input('pincode','Indian PIN code',{required:false})+area('address','Delivery address',false)+'</div></div><div id="quote" class="quote"></div>'
@@ -471,7 +475,7 @@ function requestForm(kind, service, event, inline=false,venue) {
       participation.onchange()
     }
     if (event&&ritual) $('input[name=date]',root).readOnly=true
-    if (ritual) {
+    if (ritual&&!ritual.stayPackage) {
       const mode = $('select[name=mode]',root)
       const delivery = $('input[name=deliver]',root)
       const updateQuote = () => {
@@ -490,7 +494,7 @@ function requestForm(kind, service, event, inline=false,venue) {
       mode.onchange = delivery.onchange = updateQuote
       updateQuote()
     }
-    submitForm(values=>api('requests','POST',{id,kind,service,...values,campaign:event?.id,venue:venue?.id,deliver:values.deliver==='on',amount:Number(values.amount)}),()=>{
+    submitForm(values=>api('requests','POST',{id,kind,service,...values,...(ritual?.stayPackage?{mode:'visit'}:{}),campaign:event?.id,venue:venue?.id,deliver:values.deliver==='on',amount:Number(values.amount)}),()=>{
       if (!inline) dialog.close()
       inform('Request submitted. Reference '+short(id)+'.')
       location.hash='requests/'+id
@@ -951,10 +955,26 @@ function bookingPage(crumbs,title,summary,kind,service,event,venue) {
     '<section id="booking-form" class="card info detail-body"></section>'
   requestForm(kind,service,event,true,venue)
 }
+function stayPackages() {
+  main.innerHTML=breadcrumbs([['Poojas','poojas'],['Ujjain stay packages']])+heading('UJJAIN & OMKARESHWAR','Ujjain stay packages','Choose General, Semi-private, or Luxury for your pooja and darshan trip.')+
+    '<section class="card info detail-body"><h2>Included in every package</h2><p>Pooja in Ujjain, one night in a room, two meals per guest, and darshan in Ujjain and Omkareshwar.</p><h3>Suggested itinerary</h3><ol class="steps"><li>Arrive in Ujjain, check in, attend the pooja and visit local temples as time allows.</li><li>Visit Omkareshwar for darshan and confirm your return or onward travel with the team.</li></ol><p>Temple access follows local schedules. The team confirms room arrangements, transfers, meal timing and pricing.</p></section>'+
+    '<div class="grid section">'+catalog.rituals.filter(item=>item.stayPackage).map(item=>
+      '<article class="card info"><h3>'+escape(item.stayPackage.tier)+'</h3><p>'+escape(item.description)+'</p>'+
+      link('Request '+escape(item.stayPackage.tier),'poojas/'+item.id+'/book','primary')+'</article>').join('')+'</div>'
+}
 function ritualDetail(id,step) {
+  if(id==='packages'&&!step)return stayPackages()
   const ritual=catalog.rituals.find(item=>item.id===id)
   if (!ritual||(step&&step!=='book')) return missingPage('poojas','All poojas')
   const route='poojas/'+ritual.id
+  if(ritual.stayPackage){
+    const chain=[['Poojas','poojas'],['Ujjain stay packages','poojas/packages'],[ritual.name,step?route:null]]
+    const summary='Pooja, room for one night, two meals per guest, Ujjain darshan and Omkareshwar darshan. Quote on request.'
+    if(step)return bookingPage(chain,'Request '+ritual.name,summary,'pooja',ritual.id)
+    main.innerHTML=breadcrumbs(chain)+heading('UJJAIN STAY PACKAGE',escape(ritual.name),summary)+
+      '<section class="card info detail-body"><p>'+escape(ritual.description)+'</p>'+link('Request package',route+'/book')+'</section>'
+    return
+  }
   const chain=[['Poojas','poojas'],[ritual.name,step?route:null]]
   if (step) return bookingPage(chain,'Request '+ritual.name,'Choose a preferred date and tell the Pandit Ji whose name and intention to include.','pooja',ritual.id)
   const fee=ritual.fee===null?'Quote on request':money(ritual.fee)+' estimated ritual fee'

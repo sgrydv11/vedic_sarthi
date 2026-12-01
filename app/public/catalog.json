@@ -1179,7 +1179,76 @@
         }
       ],
       "confirmAvailability": true
-    }
+    },
+      {
+        "id": "ujjain-stay-general",
+        "name": "General Ujjain Darshan Package",
+        "place": "Ujjain and Omkareshwar, Madhya Pradesh",
+        "category": "Ujjain stay packages",
+        "fee": null,
+        "description": "Standard room. Shared pooja session and shared transfers.",
+        "locations": [
+          {
+            "city": "Ujjain",
+            "state": "Madhya Pradesh"
+          },
+          {
+            "city": "Omkareshwar",
+            "state": "Madhya Pradesh"
+          }
+        ],
+        "stayPackage": {
+          "tier": "General",
+          "room": "Standard room",
+          "service": "Shared pooja session and shared transfers"
+        }
+      },
+      {
+        "id": "ujjain-stay-semi-private",
+        "name": "Semi-private Ujjain Darshan Package",
+        "place": "Ujjain and Omkareshwar, Madhya Pradesh",
+        "category": "Ujjain stay packages",
+        "fee": null,
+        "description": "Upgraded room. Small-group pooja session and transfers.",
+        "locations": [
+          {
+            "city": "Ujjain",
+            "state": "Madhya Pradesh"
+          },
+          {
+            "city": "Omkareshwar",
+            "state": "Madhya Pradesh"
+          }
+        ],
+        "stayPackage": {
+          "tier": "Semi-private",
+          "room": "Upgraded room",
+          "service": "Small-group pooja session and transfers"
+        }
+      },
+      {
+        "id": "ujjain-stay-luxury",
+        "name": "Luxury Ujjain Darshan Package",
+        "place": "Ujjain and Omkareshwar, Madhya Pradesh",
+        "category": "Ujjain stay packages",
+        "fee": null,
+        "description": "Premium room. Private pooja session and private transfers.",
+        "locations": [
+          {
+            "city": "Ujjain",
+            "state": "Madhya Pradesh"
+          },
+          {
+            "city": "Omkareshwar",
+            "state": "Madhya Pradesh"
+          }
+        ],
+        "stayPackage": {
+          "tier": "Luxury",
+          "room": "Premium room",
+          "service": "Private pooja session and private transfers"
+        }
+      }
   ],
   "calendar": [
     {

@@ -93,6 +93,13 @@ function booking(catalog, kind, input) {
   if (kind === 'pooja') {
     const ritual = catalog.rituals.find(item => item.id === input.service)
     if (!ritual) fail(400,'Choose a ritual.')
+    if(ritual.stayPackage){
+      const guests=Number(field(input,'guests',2,true))
+      if(!Number.isInteger(guests)||guests<1||guests>30)fail(400,'Enter a guest count from 1 to 30.')
+      return [ritual.name,{name,...participation,mode:'visit',date:date(input,'date',true),package:ritual.stayPackage.tier,guests,
+        gotra:field(input,'gotra',80),sankalp:field(input,'sankalp',1000,true),language:field(input,'language',30,true),
+        preferences:field(input,'packageNotes',1000),fee:null,total:null}]
+    }
     const venueId=field(input,'venue',50)
     const venue=venueId&&topics.temples.find(temple=>temple.id===venueId&&temple.rituals.includes(ritual.id))
     if (venueId&&!venue) fail(400,'This ritual is not listed for that temple.')
