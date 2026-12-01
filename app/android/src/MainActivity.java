@@ -55,6 +55,9 @@ public final class MainActivity extends Activity {
         assets.put("/hero.webp", "image/webp");
         assets.put("/pandit-arvind.jpg", "image/jpeg");
         assets.put("/pandit-madhav.jpg", "image/jpeg");
+        assets.put("/tour-ujjain-darshan.jpg", "image/jpeg");
+        assets.put("/tour-ujjain-overnight.jpg", "image/jpeg");
+        assets.put("/tour-ujjain-omkareshwar.jpg", "image/jpeg");
         ASSETS = Collections.unmodifiableMap(assets);
     }
     private WebView web;

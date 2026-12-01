@@ -3,6 +3,8 @@ const $ = (selector, root = document) => root.querySelector(selector)
 const main = $('#main')
 const dialog = $('#dialog')
 const modal = $('#modal')
+const navigation = $('#nav')
+const navToggle = $('#nav-toggle')
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value)
 const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata'}).format(new Date())
@@ -27,6 +29,8 @@ const paths = {
  search:'M10 17a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z M15 15l5 5',
  eye:'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
  eyeOff:'M3 3l18 18 M10 6.2c.6-.1 1.3-.2 2-.2 6.4 0 10 6 10 6a15 15 0 0 1-3 3.3 M6 7.7A15 15 0 0 0 2 12s3.6 6 10 6c1.5 0 2.8-.3 4-.8',
+ menu:'M4 6h16 M4 12h16 M4 18h16',
+ close:'M6 6l12 12 M18 6L6 18',
  check:'m4 12 5 5L20 6',
  sun:'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M19 5l-1 1 M6 18l-1 1'
 }
@@ -211,7 +215,7 @@ function poojas() {
   const all=(label,values)=>[['',label],...unique(values)]
   main.innerHTML=heading('RITUAL CATALOG','Find a pooja','Explore rituals by category, state, city or temple.')+
     '<p>'+link('Compare Ujjain stay packages','poojas/packages','primary')+'</p>'+
-    '<div class="filters"><label class="search">'+icon('search')+'<input id="search" aria-label="Search poojas" placeholder="Search pooja or venue"></label>'+
+    '<div class="filters"><label class="search">'+icon('search')+'<input id="search" type="search" aria-label="Search poojas" placeholder="Search pooja or venue"></label>'+
     select('category','Category',all('All categories',catalog.rituals.map(item=>item.category)))+
     select('state','State',all('All states',locations.map(location=>location.state)))+
     select('city','City',all('All cities',locations.map(location=>location.city).filter(Boolean)))+
@@ -1357,6 +1361,7 @@ function render() {
   const version=++renderNumber
   if(user?.passwordChangeNeeded){
     $('#nav').innerHTML=''
+    navToggle.hidden=true
     $('#account').textContent='Account'
     main.innerHTML=heading('ACCOUNT SETUP','Change your initial password','Choose a new password of at least 12 characters before opening the admin panel.')+
       '<section class="card info detail-body" id="change-initial-password">'+formBody(input('password','New password',{type:'password',minlength:12}),'Set password')+'</section>'
@@ -1376,6 +1381,7 @@ function render() {
   }
   if (extra&&!(page==='library'&&subpage==='scriptures')) return missingPage('home','Home')
   const items=hasOperationsAccess(user)?[...nav,['requests','Dashboard'],['admin','Admin']]:user?.role==='pandit'?[...nav,['requests','Dashboard']]:nav
+  navToggle.hidden=false
   $('#nav').innerHTML=items.map(([path,label])=>'<a href="#'+path+'" '+(page===path?'aria-current="page"':'')+'>'+label+'</a>').join('')
   $('#account').textContent=user?'Account':'Sign in'
   if (!page||page==='home') home()
@@ -1410,7 +1416,25 @@ main.addEventListener('click',event=>{
   else if (data.transition||data.cancel) changeRequest(data.transition||data.cancel,Boolean(data.cancel))
 })
 $('#account').onclick = account
-addEventListener('hashchange',()=>{ if (dialog.open) dialog.close(); render(); window.scrollTo(0,0) })
+function setNavigation(open) {
+  navToggle.setAttribute('aria-expanded',String(open))
+  navToggle.setAttribute('aria-label',open?'Close navigation':'Open navigation')
+  navToggle.innerHTML=icon(open?'close':'menu')
+  navigation.classList.toggle('is-open',open)
+}
+navToggle.onclick=()=>setNavigation(navToggle.getAttribute('aria-expanded')!=='true')
+navigation.addEventListener('click',event=>{
+  if(!event.target.closest('a'))return
+  if(navToggle.getAttribute('aria-expanded')==='true'&&navToggle.getClientRects().length)navToggle.focus()
+  setNavigation(false)
+})
+$('.header-inner').addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||navToggle.getAttribute('aria-expanded')!=='true'||!navToggle.getClientRects().length)return
+  setNavigation(false)
+  navToggle.focus()
+})
+setNavigation(false)
+addEventListener('hashchange',()=>{ if (dialog.open) dialog.close(); setNavigation(false);render(); window.scrollTo(0,0) })
 try {
   const [data,session]=await Promise.all([api('catalog').catch(()=>fetch('/catalog.json').then(response=>response.json())),api('session')])
   catalog=data

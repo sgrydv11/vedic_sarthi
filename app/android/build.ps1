@@ -30,7 +30,7 @@ foreach ($directory in @($work, "$work/classes", "$work/dex", "$work/assets/web"
   New-Item -ItemType Directory -Force -Path $directory | Out-Null
 }
 
-foreach ($file in @('index.html','ui.js','style.css','catalog.json','library-gita.json','india-birthplaces.json','india-birthplaces-source.txt','panchang.js','panchang-engine.js','panchang-licenses.txt','jyotish.js','jyotish-engine.js','jyotish-licenses.txt','hero.webp','pandit-arvind.jpg','pandit-madhav.jpg')) {
+foreach ($file in @('index.html','ui.js','style.css','catalog.json','library-gita.json','india-birthplaces.json','india-birthplaces-source.txt','panchang.js','panchang-engine.js','panchang-licenses.txt','jyotish.js','jyotish-engine.js','jyotish-licenses.txt','hero.webp','pandit-arvind.jpg','pandit-madhav.jpg','tour-ujjain-darshan.jpg','tour-ujjain-overnight.jpg','tour-ujjain-omkareshwar.jpg')) {
   Copy-Item -LiteralPath (Join-Path $project "../public/$file") -Destination "$work/assets/web"
 }
 $manifest = Join-Path $project 'AndroidManifest.xml'
@@ -44,6 +44,19 @@ $classFiles = @(Get-ChildItem -LiteralPath "$work/classes" -Recurse -File -Filte
 Run-BuildTool "$buildTools/d8.bat" (@('--min-api','26','--lib',$platform,'--output',"$work/dex") + $classFiles)
 
 Copy-Item -LiteralPath "$work/resources.apk" -Destination "$work/unsigned.apk" -Force
+# Windows aapt2 may put backslashes in asset names. Android AssetManager expects forward slashes.
+$archive = [System.IO.Compression.ZipFile]::Open("$work/unsigned.apk", [System.IO.Compression.ZipArchiveMode]::Update)
+try {
+  foreach ($entry in @($archive.Entries | Where-Object { $_.FullName.StartsWith('assets/') -and $_.FullName.Contains('\') })) {
+    $replacement = $archive.CreateEntry($entry.FullName.Replace('\', '/'))
+    $sourceStream = $entry.Open()
+    try {
+      $targetStream = $replacement.Open()
+      try { $sourceStream.CopyTo($targetStream) } finally { $targetStream.Dispose() }
+    } finally { $sourceStream.Dispose() }
+    $entry.Delete()
+  }
+} finally { $archive.Dispose() }
 Push-Location -LiteralPath "$work/dex"
 try { Run-BuildTool "$buildTools/aapt.exe" @('add',"$work/unsigned.apk",'classes.dex') } finally { Pop-Location }
 Run-BuildTool "$buildTools/zipalign.exe" @('-f','4',"$work/unsigned.apk","$work/aligned.apk")
