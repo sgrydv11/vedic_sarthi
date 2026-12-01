@@ -101,6 +101,22 @@ test('devotee, Pandit and operations complete a proxy pooja', async t => {
   assert.ok(mangal.rituals.includes('mangal-bhaat-puja'))
   assert.ok(devotional.temples.some(temple=>temple.id==='mahakal'))
   assert.ok(devotional.temples.some(temple=>temple.id==='prem-mandir'))
+  const photoPath='photos/temples/mangalnath'
+  const photo='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII='
+  const replacement='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR42mNkAAAAJgAi8joaTgAAAABJRU5ErkJggg=='
+  await call(photoPath,'PATCH',{data:photo},devotee.cookie,403)
+  await call(photoPath,'PATCH',{data:btoa('<svg/>')},operations.cookie,400)
+  for(const data of [photo,replacement]){
+    assert.equal((await call(photoPath,'PATCH',{data},operations.cookie)).managedPhoto,'/api/'+photoPath)
+    const publicPhoto=await fetch(url+'/api/'+photoPath)
+    assert.equal(publicPhoto.status,200)
+    assert.equal(publicPhoto.headers.get('content-type'),'image/png')
+    assert.equal(Buffer.from(await publicPhoto.arrayBuffer()).toString('base64'),data)
+    assert.equal((await call('devotional')).temples.find(row=>row.id==='mangalnath').managedPhoto,'/api/'+photoPath)
+  }
+  await call(photoPath,'PATCH',{data:null},operations.cookie)
+  await call(photoPath,'GET',null,null,404)
+  assert.equal((await call('devotional')).temples.find(row=>row.id==='mangalnath').managedPhoto,null)
   const venueRequest={...draft,id:randomUUID(),service:'mangal-bhaat-puja',venue:'mangalnath',deliver:false}
   await call('requests','POST',{...venueRequest,venue:'prem-mandir'},devotee.cookie,400)
   await call('requests','POST',venueRequest,devotee.cookie,201)

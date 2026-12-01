@@ -8,20 +8,26 @@ export const staffCatalogFields={
   library:[['title','Title'],['hindi','Hindi title'],['category','Category','mantra,aarti,chalisa'],['summary','Description','textarea'],['verses','Verses (separate stanzas with a blank line)','textarea']]
 }
 export async function managedCatalog(db,base,baseTopics){
-  const records=await db.prepare('SELECT section,id,payload FROM managed_catalog').all()
+  const records=await db.prepare("SELECT section,id,CASE WHEN section LIKE 'photo:%' AND payload<>'{}' THEN 'true' ELSE payload END AS payload FROM managed_catalog").all()
+  const photos=new Map(records.filter(row=>row.section.startsWith('photo:')).map(row=>[row.section.slice(6)+'/'+row.id,row.payload==='true']))
+  const withPhoto=(section,item)=>{
+    const key=section+'/'+item.id
+    return photos.has(key)?{...item,managedPhoto:photos.get(key)?'/api/photos/'+key:null}:item
+  }
   const items=(section,initial)=>{
     const index=new Map(initial.map(item=>[item.id,item]))
     for(const row of records)if(row.section===section)index.set(row.id,JSON.parse(row.payload))
-    return [...index.values()]
+    return [...index.values()].map(item=>withPhoto(section,item))
   }
   const rituals=items('poojas',items('tours',items('stays',base.rituals)))
   return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers)},
-    topics:{...baseTopics,temples:items('temples',baseTopics.temples)}}
+    topics:{...baseTopics,temples:items('temples',baseTopics.temples)},withPhoto}
 }
 export function staffContent(section,input,old,id,field,fail){
   const value=(key,max=180,required=true)=>field(input,key,max,required)
   const lines=key=>value(key,6000,false).split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
   const record={...old,id}
+  delete record.managedPhoto
   if(section==='library'){
     const category=value('category')
     if(!['mantra','aarti','chalisa'].includes(category))fail(400,'Choose a library category.')

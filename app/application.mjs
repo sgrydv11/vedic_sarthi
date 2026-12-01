@@ -43,13 +43,13 @@ function send(res, value, status = 200) {
   res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
   res.end(JSON.stringify(value))
 }
-async function read(req) {
+async function read(req,limit=24000) {
   if (!req.headers['content-type']?.startsWith('application/json')) fail(415, 'Use application/json.')
   const parts = []
   let length = 0
   for await (const chunk of req) {
     length += chunk.length
-    if (length > 24000) fail(413, 'Request is too large.')
+    if (length > limit) fail(413, 'Request is too large.')
     parts.push(chunk)
   }
   try {
@@ -57,6 +57,18 @@ async function read(req) {
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed
   } catch {}
   fail(400, 'Provide a valid request.')
+}
+function decodePhoto(data) {
+  if(typeof data!=='string'||data.length>699052)fail(400,'Choose a JPEG, PNG or WebP photo up to 512 KB.')
+  let bytes
+  try {bytes=Uint8Array.from(atob(data),char=>char.charCodeAt(0))} catch {fail(400,'Invalid photo file.')}
+  if(bytes.length>524288)fail(400,'Choose a photo up to 512 KB.')
+  const prefix=hex(bytes.slice(0,12))
+  const type=prefix.startsWith('ffd8ff')?'image/jpeg':
+    prefix.startsWith('89504e470d0a1a0a')?'image/png':
+    prefix.startsWith('52494646')&&prefix.endsWith('57454250')?'image/webp':null
+  if(!type)fail(400,'Choose a JPEG, PNG or WebP photo.')
+  return {bytes,type}
 }
 function field(data, key, max, required = false) {
   const value = typeof data[key] === 'string' ? data[key].trim() : ''
@@ -279,8 +291,39 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
         if (!inserted.changes) fail(409,'This email already has an account.')
         return await establish(res,account)
       }
-      const needsCatalog=/^\/api\/(catalog|admin|events|devotional|requests)(\/|$)/.test(path)
-      const {catalog,topics:activeTopics}=needsCatalog?await managedCatalog(db,baseCatalog,topics):{catalog:baseCatalog,topics}
+      const photoRoute=path.match(/^\/api\/photos\/([a-z]+)\/([a-zA-Z0-9_-]{1,100})$/)
+      const needsCatalog=/^\/api\/(catalog|admin|events|devotional|requests)(\/|$)/.test(path)||(photoRoute&&method==='PATCH')
+      const {catalog,topics:activeTopics,withPhoto}=needsCatalog?await managedCatalog(db,baseCatalog,topics):{catalog:baseCatalog,topics}
+      const catalogRows=section=>({
+        pandits:()=>catalog.pandits,poojas:()=>catalog.rituals.filter(x=>!x.tour&&!x.stayPackage),
+        tours:()=>catalog.rituals.filter(x=>x.tour),stays:()=>catalog.rituals.filter(x=>x.stayPackage),
+        temples:()=>activeTopics.temples,library:()=>catalog.prayers
+      })[section]()
+      if(photoRoute){
+        const [,section,id]=photoRoute
+        if(section!=='events'&&!Object.hasOwn(staffCatalogFields,section))fail(404,'Photo not found.')
+        if(method==='GET'){
+          if(section==='events'&&!hasOperationsAccess(user)){
+            const event=await db.prepare('SELECT id FROM ritual_events WHERE id=? AND active=1 AND day>=?').get(id,today())
+            if(!event)fail(404,'Photo not found.')
+          }
+          const row=await db.prepare('SELECT payload FROM managed_catalog WHERE section=? AND id=?').get('photo:'+section,id)
+          const data=row&&JSON.parse(row.payload).data
+          if(!data)fail(404,'Photo not found.')
+          const {bytes,type}=decodePhoto(data)
+          res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'})
+          return res.end(bytes)
+        }
+        if(method!=='PATCH')fail(405,'Method not allowed.')
+        if(!hasOperationsAccess(user))fail(403,'Operations access is required.')
+        const item=section==='events'?await db.prepare('SELECT id FROM ritual_events WHERE id=?').get(id):catalogRows(section).find(row=>row.id===id)
+        if(!item)fail(404,'Entry not found.')
+        const {data}=await read(req,700000)
+        if(data!==null)decodePhoto(data)
+        await db.prepare('INSERT INTO managed_catalog VALUES (?,?,?,?,?) ON CONFLICT(section,id) DO UPDATE SET payload=excluded.payload,updated_by=excluded.updated_by,updated_at=excluded.updated_at')
+          .run('photo:'+section,id,JSON.stringify(data===null?{}:{data}),user.id,new Date().toISOString())
+        return send(res,{id,managedPhoto:data===null?null:path})
+      }
       if(path==='/api/catalog'&&method==='GET')return send(res,catalog)
       if(path.startsWith('/api/admin/')){
         if(!hasOperationsAccess(user))fail(403,'Operations access is required.')
@@ -316,7 +359,7 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
           fail(405,'Method not allowed.')
         }
         if(!Object.hasOwn(staffCatalogFields,section))fail(404,'Unknown management section.')
-        const rows={pandits:catalog.pandits,poojas:catalog.rituals.filter(x=>!x.tour&&!x.stayPackage),tours:catalog.rituals.filter(x=>x.tour),stays:catalog.rituals.filter(x=>x.stayPackage),temples:activeTopics.temples,library:catalog.prayers}[section]
+        const rows=catalogRows(section)
         if(method==='GET')return send(res,{fields:staffCatalogFields[section],rows})
         if(!['POST','PATCH'].includes(method))fail(405,'Method not allowed.')
         const input=await read(req)
@@ -331,7 +374,7 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
       if (path==='/api/events' && method==='GET') {
         const events=hasOperationsAccess(user)?await db.prepare('SELECT * FROM ritual_events ORDER BY day LIMIT 200').all():
           await db.prepare('SELECT * FROM ritual_events WHERE active=1 AND day>=? ORDER BY day LIMIT 100').all(today())
-        return send(res,{events})
+        return send(res,{events:events.map(item=>withPhoto('events',item))})
       }
       if (path==='/api/events' && method==='POST') {
         if (!hasOperationsAccess(user)) fail(403,'Operations access is required.')

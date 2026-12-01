@@ -149,6 +149,8 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--wine);flex:none}
 .breadcrumbs+.page-heading{padding-top:23px}
 .temple-card{overflow:hidden}
 .temple-photo{margin:0;min-width:0}
+.entry-photo{display:block;width:100%;max-height:360px;aspect-ratio:3/2;object-fit:contain;background:var(--paper);border-radius:8px}
+.ritual>.entry-photo{object-fit:cover}
 .temple-photo img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:var(--paper)}
 .temple-photo figcaption{padding:8px 0;font-size:.85rem;overflow-wrap:anywhere}
 .temple-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}

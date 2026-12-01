@@ -116,25 +116,38 @@ function auth(mode='login', continuation) {
       })
     })
 }
-const ritualSummary = item => '<article class="ritual card"><div class="ritual-art '+(['shiva','mangal','river'][catalog.rituals.indexOf(item)%3])+'"><span class="tag">'+escape(item.category)+'</span><span class="ritual-glyph" aria-hidden="true">'+icon(['diya','sun','stars'][catalog.rituals.indexOf(item)%3])+'</span></div><div class="ritual-body"><h3>'+escape(item.name)+'</h3><p class="location">'+icon('pin')+escape(item.place)+'</p>'+(item.description?'<p>'+escape(item.description)+'</p>':'')+'<div class="ritual-action"><span>'+(item.fee===null?'Quote on request':money(item.fee))+'</span>'+link('View pooja','poojas/'+item.id,'secondary')+'</div></div></article>'
+const ritualSummary = item => '<article class="ritual card">'+(entryImage(item,tourPhotoForCard(item))||'<div class="ritual-art '+(['shiva','mangal','river'][catalog.rituals.indexOf(item)%3])+'"><span class="tag">'+escape(item.category)+'</span><span class="ritual-glyph" aria-hidden="true">'+icon(['diya','sun','stars'][catalog.rituals.indexOf(item)%3])+'</span></div>')+'<div class="ritual-body"><h3>'+escape(item.name)+'</h3><p class="location">'+icon('pin')+escape(item.place)+'</p>'+(item.description?'<p>'+escape(item.description)+'</p>':'')+'<div class="ritual-action"><span>'+(item.fee===null?'Quote on request':money(item.fee))+'</span>'+link('View pooja','poojas/'+item.id,'secondary')+'</div></div></article>'
+function entryPhoto(item,fallback='') {
+  return item.managedPhoto===undefined?fallback:item.managedPhoto
+}
+function entryImage(item,source=item.managedPhoto) {
+  return source?'<img class="entry-photo" src="'+escape(source)+'" alt="'+escape(item.name||item.title)+'" loading="lazy">':''
+}
+function tourPhotoForCard(item) {
+  return item.tour?tourPhoto(item)?.url:item.managedPhoto
+}
 function panditProfiles() {
   const pandits=catalog.pandits||[]
   if(!pandits.length)return ''
   return '<section class="section pandit-section" aria-labelledby="pandit-heading"><h2 id="pandit-heading">Pandit Ji profiles</h2><div class="pandit-grid">'+
     pandits.map(pandit=>'<article class="card pandit-card">'+
-      (pandit.photo?'<div class="pandit-portrait"><img src="/'+escape(pandit.photo)+'.jpg" alt="'+escape(pandit.name)+'"></div>':'<span class="feature-icon" aria-hidden="true">'+icon('diya')+'</span>')+
+      (entryPhoto(pandit,pandit.photo?'/'+pandit.photo+'.jpg':'')?'<div class="pandit-portrait">'+entryImage(pandit,entryPhoto(pandit,pandit.photo?'/'+pandit.photo+'.jpg':''))+'</div>':'<span class="feature-icon" aria-hidden="true">'+icon('diya')+'</span>')+
       '<div><h3>'+escape(pandit.name)+'</h3><p class="eyebrow">'+escape(pandit.topics)+'</p><p>'+escape(pandit.intro)+'</p>'+
-      (pandit.fictional?'<small>Fictional profile with AI-generated portrait.</small>':'')+'</div></article>').join('')+'</div></section>'
+      (pandit.fictional?'<small>Fictional profile'+(pandit.managedPhoto===undefined&&pandit.photo?' with AI-generated portrait':'')+'.</small>':'')+'</div></article>').join('')+'</div></section>'
 }
-function tourImage(tour) {
-  return tour.image?'<img class="tour-image" src="/'+escape(tour.image.path)+'" alt="'+escape(tour.image.alt)+'" width="735" height="490" loading="lazy">':''
+function tourPhoto(item) {
+  return item.managedPhoto===undefined?(item.tour.image?{url:'/'+item.tour.image.path,alt:item.tour.image.alt}:null):
+    item.managedPhoto?{url:item.managedPhoto,alt:item.name}:null
+}
+function tourImage(image) {
+  return image?'<img class="tour-image" src="'+escape(image.url)+'" alt="'+escape(image.alt)+'" width="735" height="490" loading="lazy">':''
 }
 function tourCards(repeatPhotos=false) {
   const tours=catalog.rituals.filter(item=>item.tour)
-  const photos=tours.flatMap(item=>item.tour.image?[item.tour.image]:[])
+  const photos=tours.map(tourPhoto).filter(Boolean)
   return tours.map((item,index)=>{
-    const image=item.tour.image||(repeatPhotos&&photos.length?{path:photos[index%photos.length].path,alt:''}:null)
-    return '<article class="card info tour-card">'+tourImage({image})+'<p class="eyebrow">'+escape(item.tour.category+' · '+item.tour.duration)+'</p><h3>'+escape(item.name)+'</h3>'+
+    const image=tourPhoto(item)||(item.managedPhoto===undefined&&repeatPhotos&&photos.length?{...photos[index%photos.length],alt:''}:null)
+    return '<article class="card info tour-card">'+tourImage(image)+'<p class="eyebrow">'+escape(item.tour.category+' · '+item.tour.duration)+'</p><h3>'+escape(item.name)+'</h3>'+
     '<p>'+escape(item.place)+'</p><ul class="tour-highlights">'+item.tour.highlights.map(point=>'<li>'+escape(point)+'</li>').join('')+'</ul><div class="actions">'+link('View itinerary','poojas/'+item.id,'secondary')+
     link('Request tour','poojas/'+item.id+'/book','primary')+'</div></article>'
   }).join('')
@@ -312,7 +325,7 @@ function prayerLibrary(category, article) {
     if (!entry) return missingPage(path,'All '+label+' entries')
     main.innerHTML=breadcrumbs([['Library','library'],[label,path],[entry.title]])+
       heading(label,escape(entry.title),'')+
-      '<article class="card info detail-body"><h2>About this '+label.toLowerCase()+'</h2><p>'+escape(entry.summary)+'</p>'+prayerLanguage(hindi)+'<div id="prayer-reading"></div>'+
+      '<article class="card info detail-body">'+entryImage(entry)+'<h2>About this '+label.toLowerCase()+'</h2><p>'+escape(entry.summary)+'</p>'+prayerLanguage(hindi)+'<div id="prayer-reading"></div>'+
       (entry.id==='hanuman-chalisa-story'?link('Read Hanuman Chalisa',path+'/hanuman-chalisa','secondary'):'')+'</article>'
     const showReading=()=>{
       const original=$('#prayer-language').value==='hi'
@@ -715,6 +728,8 @@ function externalTempleLink(label,url) {
   return '<a class="breadcrumb-link" href="'+escape(url)+'" target="_blank" rel="noopener noreferrer">'+escape(label)+'</a>'
 }
 function templePhoto(temple,detail=false) {
+  if(temple.managedPhoto)return '<figure class="temple-photo">'+entryImage(temple)+'</figure>'
+  if(temple.managedPhoto===null)return ''
   if (!temple.photo) return detail?'<p class="card info">A verified photograph is not available for this listing.</p>':''
   const photo=temple.photo
   return '<figure class="temple-photo"><img src="'+escape(photo.url)+'" alt="'+escape(temple.name)+'" loading="lazy" width="480" height="320">'+
@@ -995,7 +1010,7 @@ async function ritualEvents(version,subpage,step) {
     $('#events-panel').outerHTML=(hasOperationsAccess(user)?button('Publish event','id="publish-event"'):'')+
       '<div class="grid section">'+data.events.map((event,i)=>{
         const temple=devotion.temples.find(x=>x.id===event.temple)
-        return '<article class="info card"><h3>'+escape(event.title)+'</h3><p class="eyebrow">'+escape(event.day+' · '+(temple?.name||''))+'</p>'+
+        return '<article class="info card">'+entryImage(event)+'<h3>'+escape(event.title)+'</h3><p class="eyebrow">'+escape(event.day+' · '+(temple?.name||''))+'</p>'+
           '<p>'+escape(event.description)+'</p>'+
           (hasOperationsAccess(user)?button(event.active?'Unpublish':'Republish','data-event="'+i+'"','secondary'):
             link('View event','events/'+event.id,'secondary'))+'</article>'
@@ -1033,7 +1048,7 @@ function stayPackages() {
     '<div class="grid">'+tourCards()+'</div><h2 class="section">Ujjain pooja and stay packages</h2>'+
     '<section class="card info detail-body"><h2>Included in every package</h2><p>Pooja in Ujjain, one night in a room, two meals per guest, and darshan in Ujjain and Omkareshwar.</p><h3>Suggested itinerary</h3><ol class="steps"><li>Arrive in Ujjain, check in, attend the pooja and visit local temples as time allows.</li><li>Visit Omkareshwar for darshan and confirm your return or onward travel with the team.</li></ol><p>Temple access follows local schedules. The team confirms room arrangements, transfers, meal timing and pricing.</p></section>'+
     '<div class="grid section">'+catalog.rituals.filter(item=>item.stayPackage).map(item=>
-      '<article class="card info"><h3>'+escape(item.stayPackage.tier)+'</h3><p>'+escape(item.description)+'</p>'+
+      '<article class="card info">'+entryImage(item)+'<h3>'+escape(item.stayPackage.tier)+'</h3><p>'+escape(item.description)+'</p>'+
       link('Request '+escape(item.stayPackage.tier),'poojas/'+item.id+'/book','primary')+'</article>').join('')+'</div>'
 }
 function ritualDetail(id,step) {
@@ -1046,7 +1061,7 @@ function ritualDetail(id,step) {
     const summary=ritual.tour.duration+' · '+ritual.place
     if(step)return bookingPage(chain,'Request '+ritual.name,summary,'pooja',ritual.id)
     main.innerHTML=breadcrumbs(chain)+heading(escape(ritual.tour.category),escape(ritual.name),escape(summary))+
-      '<section class="card info detail-body">'+tourImage(ritual.tour)+'<p>'+escape(ritual.description)+'</p><h2>Suggested itinerary</h2><ol class="steps">'+
+      '<section class="card info detail-body">'+tourImage(tourPhoto(ritual))+'<p>'+escape(ritual.description)+'</p><h2>Suggested itinerary</h2><ol class="steps">'+
       ritual.tour.itinerary.map(step=>'<li><strong>'+escape(step.title)+'</strong><p>'+escape(step.description)+'</p></li>').join('')+'</ol><h2>Quote on request</h2>'+
       '<p>Tell us your travel dates, group size and preferences. The team confirms availability, transport, room and meal inclusions, and price before you book.</p>'+
       link('Request tour',route+'/book','primary')+'</section>'
@@ -1057,14 +1072,14 @@ function ritualDetail(id,step) {
     const summary='Pooja, room for one night, two meals per guest, Ujjain darshan and Omkareshwar darshan. Quote on request.'
     if(step)return bookingPage(chain,'Request '+ritual.name,summary,'pooja',ritual.id)
     main.innerHTML=breadcrumbs(chain)+heading('UJJAIN STAY PACKAGE',escape(ritual.name),summary)+
-      '<section class="card info detail-body"><p>'+escape(ritual.description)+'</p>'+link('Request package',route+'/book')+'</section>'
+      '<section class="card info detail-body">'+entryImage(ritual)+'<p>'+escape(ritual.description)+'</p>'+link('Request package',route+'/book')+'</section>'
     return
   }
   const chain=[['Poojas','poojas'],[ritual.name,step?route:null]]
   if (step) return bookingPage(chain,'Request '+ritual.name,'Choose a preferred date and tell the Pandit Ji whose name and intention to include.','pooja',ritual.id)
   const fee=ritual.fee===null?'Quote on request':money(ritual.fee)+' estimated ritual fee'
   main.innerHTML=breadcrumbs(chain)+heading(escape(ritual.category),escape(ritual.name),escape(ritual.description||'Discuss preparations for this ritual with an Avantika Pandit Ji.'))+
-    '<section class="card info detail-body"><h2>Temple or venue</h2><p>'+escape(ritual.place)+'</p>'+
+    '<section class="card info detail-body">'+entryImage(ritual)+'<h2>Temple or venue</h2><p>'+escape(ritual.place)+'</p>'+
     (ritual.confirmAvailability?'<p>Send a request so Avantika can confirm temple availability, date and price.</p>':'')+'<p><strong>'+escape(fee)+'</strong></p>'+
     '<h2>What you can request</h2><p>Choose an in-person visit or ask for a ritual on your behalf. For a remote request, operations can share a ritual video and arrange optional Prasad delivery within India.</p>'+
     '<div class="actions">'+link('Request pooja',route+'/book')+link('See dated events','events','secondary')+'</div></section>'+
@@ -1093,7 +1108,7 @@ function eventDetail(event,step) {
     return bookingPage(chain,event.title,summary,event.kind,event.service,event)
   }
   main.innerHTML=breadcrumbs(chain)+heading(escape(summary),escape(event.title),escape(event.description))+
-    '<section class="card info detail-body"><h2>Participation</h2><p>The event fixes the temple and date for your request. Operations reviews participation and records updates in your account.</p><div class="actions">'+
+    '<section class="card info detail-body">'+entryImage(event)+'<h2>Participation</h2><p>The event fixes the temple and date for your request. Operations reviews participation and records updates in your account.</p><div class="actions">'+
     (event.active&&event.day>=today()?link('Request participation',route+'/book'):'<p>Participation has closed.</p>')+
     (temple?link('Visit temple profile','temples/'+temple.id,'secondary'):'')+'</div></section>'
 }
@@ -1109,6 +1124,45 @@ function productDetail(item) {
 }
 
 const adminTabs=[['pandits','Pandits'],['poojas','Poojas'],['events','Events'],['tours','Tour packages'],['stays','Stay packages'],['temples','Temples'],['library','Library'],['users','Users']]
+async function photoData(file){
+  if(!file?.size)throw new Error('Choose a photo to upload.')
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPEG, PNG or WebP photo.')
+  let image=file
+  if(image.size>524288){
+    const bitmap=await createImageBitmap(file)
+    try{
+      const canvas=document.createElement('canvas')
+      const scale=Math.min(1,1000/Math.max(bitmap.width,bitmap.height))
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale))
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale))
+      canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
+      image=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.78))
+    }finally{bitmap.close()}
+  }
+  if(!image||image.size>524288)throw new Error('Choose a smaller photo (up to 512 KB after resizing).')
+  const bytes=new Uint8Array(await image.arrayBuffer())
+  let binary=''
+  for(let offset=0;offset<bytes.length;offset+=16384)binary+=String.fromCharCode(...bytes.subarray(offset,offset+16384))
+  return btoa(binary)
+}
+function editEntryPhoto(section,row,refresh){
+  const fallback=section==='temples'?row.photo?.url:
+    section==='pandits'&&row.photo?'/'+row.photo+'.jpg':
+    section==='tours'?tourPhoto(row)?.url:''
+  const current=entryPhoto(row,fallback)
+  open('Photo for '+(row.name||row.title),formBody(entryImage(row,current)+
+    '<label>'+ (current?'Replace photo':'Upload photo')+'<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>'+
+    '<small>JPEG, PNG or WebP. Large photos are resized when possible.</small>'+
+    (current?'<label class="tick"><input type="checkbox" name="remove"> Remove current photo</label>':''),'Save photo'),()=>{
+    const file=$('[name=photo]',modal)
+    const remove=$('[name=remove]',modal)
+    if(remove)remove.onchange=()=>{file.disabled=remove.checked}
+    submitForm(async values=>{
+      await api('photos/'+section+'/'+row.id,'PATCH',{data:values.remove?null:await photoData(values.photo)})
+      catalog=await api('catalog')
+    },()=>{dialog.close();inform('Photo saved.');refresh()})
+  })
+}
 function adminFieldValue(row,key){
   if(row.stayPackage&&Object.hasOwn(row.stayPackage,key))return row.stayPackage[key]
   if(key==='duration')return row.tour?.duration
@@ -1152,8 +1206,10 @@ async function adminPage(version,section='pandits'){
           '<article class="festival-entry"><h3>'+escape(row.name||row.title)+'</h3><p>'+
           escape(users?row.email+' · '+row.role:events?row.day+' · '+(row.active?'Published':'Unpublished'):row.id)+'</p>'+
           button('Edit','data-admin-edit="'+i+'"','secondary')+
+          (users?'':button('Photo','data-admin-photo="'+i+'"','secondary'))+
           (events?button(row.active?'Unpublish':'Publish','data-admin-active="'+i+'"','secondary'):'')+'</article>').join('')||'<p>No matching entries.</p>'
         for(const control of target.querySelectorAll('[data-admin-edit]'))control.onclick=()=>edit(rows[Number(control.dataset.adminEdit)])
+        for(const control of target.querySelectorAll('[data-admin-photo]'))control.onclick=()=>editEntryPhoto(section,rows[Number(control.dataset.adminPhoto)],show)
         for(const control of target.querySelectorAll('[data-admin-active]'))control.onclick=async()=>{
           const row=rows[Number(control.dataset.adminActive)]
           try{await api('events/'+row.id,'PATCH',{active:!row.active});await show()}catch(error){inform(error.message)}
