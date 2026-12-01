@@ -1,4 +1,4 @@
-import { managedCatalog, hasOperationsAccess, staffCatalogFields, staffContent } from './admin.mjs'
+import { managedCatalog, hasOperationsAccess, staffCatalogFields, staffContent, blogCategories } from './admin.mjs'
 import { devotionalApi, topics } from './devotional.mjs'
 import { retailApi } from './retail.mjs'
 import { solarCities, solarTimes } from './solar.mjs'
@@ -69,6 +69,10 @@ function decodePhoto(data) {
     prefix.startsWith('52494646')&&prefix.endsWith('57454250')?'image/webp':null
   if(!type)fail(400,'Choose a JPEG, PNG or WebP photo.')
   return {bytes,type}
+}
+function photoPayload(data){
+  if(data!==null)decodePhoto(data)
+  return JSON.stringify(data===null?{}:{data})
 }
 function field(data, key, max, required = false) {
   const value = typeof data[key] === 'string' ? data[key].trim() : ''
@@ -237,7 +241,7 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
       const path = url.pathname
       const method = req.method
       if (!path.startsWith('/api/')) fail(404,'Page not found.')
-      if (['POST','PATCH','PUT'].includes(method) && req.headers.origin && req.headers.origin !== (secure?'https://':'http://') + req.headers.host) fail(403,'Invalid request origin.')
+      if (['POST','PATCH','PUT','DELETE'].includes(method) && req.headers.origin && req.headers.origin !== (secure?'https://':'http://') + req.headers.host) fail(403,'Invalid request origin.')
       const token = req.headers.cookie?.match(/(?:^|; )avantika=([a-f0-9]{64})(?:;|$)/)?.[1]
       const user = token && await db.prepare('SELECT users.* FROM users JOIN sessions ON users.id=sessions.owner WHERE token=? AND expires>?').get(await tokenHash(token),Date.now())
       if (method === 'GET' && path === '/api/session') return send(res,{user:user ? view(user) : null,googleSignIn:google?.available(req)||false})
@@ -292,20 +296,24 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
         return await establish(res,account)
       }
       const photoRoute=path.match(/^\/api\/photos\/([a-z]+)\/([a-zA-Z0-9_-]{1,100})$/)
-      const needsCatalog=/^\/api\/(catalog|admin|events|devotional|requests)(\/|$)/.test(path)||(photoRoute&&method==='PATCH')
-      const {catalog,topics:activeTopics,withPhoto}=needsCatalog?await managedCatalog(db,baseCatalog,topics):{catalog:baseCatalog,topics}
+      const needsCatalog=/^\/api\/(catalog|admin|events|devotional|requests|blogs)(\/|$)/.test(path)||(photoRoute&&method==='PATCH')
+      const {catalog,topics:activeTopics,withPhoto,blogs}=needsCatalog?await managedCatalog(db,baseCatalog,topics):{catalog:baseCatalog,topics}
       const catalogRows=section=>({
         pandits:()=>catalog.pandits,poojas:()=>catalog.rituals.filter(x=>!x.tour&&!x.stayPackage),
         tours:()=>catalog.rituals.filter(x=>x.tour),stays:()=>catalog.rituals.filter(x=>x.stayPackage),
-        temples:()=>activeTopics.temples,library:()=>catalog.prayers
+        temples:()=>activeTopics.temples,library:()=>catalog.prayers,blogs:()=>blogs,site:()=>catalog.sitePhotos
       })[section]()
       if(photoRoute){
         const [,section,id]=photoRoute
-        if(section!=='events'&&!Object.hasOwn(staffCatalogFields,section))fail(404,'Photo not found.')
+        if(!['events','site'].includes(section)&&!Object.hasOwn(staffCatalogFields,section))fail(404,'Photo not found.')
         if(method==='GET'){
           if(section==='events'&&!hasOperationsAccess(user)){
             const event=await db.prepare('SELECT id FROM ritual_events WHERE id=? AND active=1 AND day>=?').get(id,today())
             if(!event)fail(404,'Photo not found.')
+          }
+          if(section==='blogs'&&!hasOperationsAccess(user)){
+            const blog=await db.prepare("SELECT id FROM managed_catalog WHERE section='blogs' AND id=? AND json_extract(payload,'$.status')='published'").get(id)
+            if(!blog)fail(404,'Photo not found.')
           }
           const row=await db.prepare('SELECT payload FROM managed_catalog WHERE section=? AND id=?').get('photo:'+section,id)
           const data=row&&JSON.parse(row.payload).data
@@ -319,15 +327,22 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
         const item=section==='events'?await db.prepare('SELECT id FROM ritual_events WHERE id=?').get(id):catalogRows(section).find(row=>row.id===id)
         if(!item)fail(404,'Entry not found.')
         const {data}=await read(req,700000)
-        if(data!==null)decodePhoto(data)
         await db.prepare('INSERT INTO managed_catalog VALUES (?,?,?,?,?) ON CONFLICT(section,id) DO UPDATE SET payload=excluded.payload,updated_by=excluded.updated_by,updated_at=excluded.updated_at')
-          .run('photo:'+section,id,JSON.stringify(data===null?{}:{data}),user.id,new Date().toISOString())
+          .run('photo:'+section,id,photoPayload(data),user.id,new Date().toISOString())
         return send(res,{id,managedPhoto:data===null?null:path})
       }
       if(path==='/api/catalog'&&method==='GET')return send(res,catalog)
+      if(path==='/api/blogs'&&method==='GET')return send(res,{categories:blogCategories,posts:blogs.filter(post=>post.status==='published')})
       if(path.startsWith('/api/admin/')){
         if(!hasOperationsAccess(user))fail(403,'Operations access is required.')
         const section=path.split('/').at(-1)
+        if(section==='site'&&method==='GET')return send(res,{rows:catalog.sitePhotos})
+        if(section==='blogs'&&method==='DELETE'){
+          const id=field(await read(req),'id',100,true)
+          const deleted=await db.prepare("DELETE FROM managed_catalog WHERE id=? AND section IN ('blogs','photo:blogs')").run(id)
+          if(!deleted.changes)fail(404,'Post not found.')
+          return send(res,{id})
+        }
         if(section==='users'){
           if(method==='GET'){
             const search=(url.searchParams.get('q')||'').trim().toLowerCase().slice(0,180)
@@ -362,13 +377,17 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
         const rows=catalogRows(section)
         if(method==='GET')return send(res,{fields:staffCatalogFields[section],rows})
         if(!['POST','PATCH'].includes(method))fail(405,'Method not allowed.')
-        const input=await read(req)
+        const input=await read(req,725000)
         const id=method==='PATCH'?field(input,'id',100,true):'managed-'+randomUUID()
         const old=rows.find(x=>x.id===id)
         if(method==='PATCH'&&!old)fail(404,'Entry not found.')
         const item=staffContent(section,input,old,id,field,fail)
-        await db.prepare('INSERT INTO managed_catalog VALUES (?,?,?,?,?) ON CONFLICT(section,id) DO UPDATE SET payload=excluded.payload,updated_by=excluded.updated_by,updated_at=excluded.updated_at')
-          .run(section,id,JSON.stringify(item),user.id,new Date().toISOString())
+        const timestamp=new Date().toISOString()
+        const args=[section,id,JSON.stringify(item),user.id,timestamp]
+        const hasPhoto=Object.hasOwn(input,'photoData')
+        if(hasPhoto)args.push('photo:'+section,id,photoPayload(input.photoData),user.id,timestamp)
+        await db.prepare('INSERT INTO managed_catalog VALUES (?,?,?,?,?)'+(hasPhoto?',(?,?,?,?,?)':'')+
+          ' ON CONFLICT(section,id) DO UPDATE SET payload=excluded.payload,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(...args)
         return send(res,{id},method==='POST'?201:200)
       }
       if (path==='/api/events' && method==='GET') {

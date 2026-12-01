@@ -1,11 +1,17 @@
 export const hasOperationsAccess=user=>['admin','superadmin'].includes(user?.role)
+export const blogCategories={
+  blog:'Blog posts',newspaper:'Newspaper ads & coverage',media:'Media ads & coverage',
+  'user-review':'User reviews','celebrity-review':'Celebrity reviews'
+}
+export const sitePhotoEntries=[{id:'home-hero',title:'Home banner'}]
 export const staffCatalogFields={
   pandits:[['name','Name'],['topics','Specialties'],['intro','Introduction','textarea']],
   poojas:[['name','Name'],['category','Category'],['place','Venue'],['description','Description','textarea'],['fee','Fee in INR (blank for quote)','number']],
   tours:[['name','Name'],['place','Destinations'],['description','Description','textarea'],['duration','Duration'],['tourCategory','Tour category'],['itinerary','Itinerary (one heading | description per line)','textarea'],['highlights','Highlights (one per line)','textarea']],
   stays:[['name','Name'],['place','Destinations'],['description','Description','textarea'],['tier','Tier'],['room','Room type'],['service','Pooja and transport']],
   temples:[['name','Name'],['city','City'],['state','State'],['deity','Deity'],['description','Description','textarea'],['practices','Traditions (one per line)','textarea'],['rituals','Pooja IDs (one per line)','textarea']],
-  library:[['title','Title'],['hindi','Hindi title'],['category','Category','mantra,aarti,chalisa'],['summary','Description','textarea'],['verses','Verses (separate stanzas with a blank line)','textarea']]
+  library:[['title','Title'],['hindi','Hindi title'],['category','Category','mantra,aarti,chalisa'],['summary','Description','textarea'],['verses','Verses (separate stanzas with a blank line)','textarea']],
+  blogs:[['title','Title'],['category','Category',Object.entries(blogCategories)],['credit','Author, reviewer or publication'],['body','Article or review','textarea'],['source','Source link (optional)','url'],['status','Visibility',[['draft','Draft'],['published','Published']]]]
 }
 export async function managedCatalog(db,base,baseTopics){
   const records=await db.prepare("SELECT section,id,CASE WHEN section LIKE 'photo:%' AND payload<>'{}' THEN 'true' ELSE payload END AS payload FROM managed_catalog").all()
@@ -20,14 +26,26 @@ export async function managedCatalog(db,base,baseTopics){
     return [...index.values()].map(item=>withPhoto(section,item))
   }
   const rituals=items('poojas',items('tours',items('stays',base.rituals)))
-  return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers)},
-    topics:{...baseTopics,temples:items('temples',baseTopics.temples)},withPhoto}
+  return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers),sitePhotos:items('site',sitePhotoEntries)},
+    topics:{...baseTopics,temples:items('temples',baseTopics.temples)},withPhoto,
+    blogs:items('blogs',[]).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))}
 }
 export function staffContent(section,input,old,id,field,fail){
   const value=(key,max=180,required=true)=>field(input,key,max,required)
   const lines=key=>value(key,6000,false).split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
   const record={...old,id}
   delete record.managedPhoto
+  if(section==='blogs'){
+    const category=value('category'),status=value('status')
+    if(!Object.hasOwn(blogCategories,category)||!['draft','published'].includes(status))fail(400,'Choose a valid category and visibility.')
+    const source=value('source',1800,false)
+    if(source){
+      let link
+      try{link=new URL(source)}catch{}
+      if(link?.protocol!=='https:'||link.username||link.password)fail(400,'Enter an HTTPS source link.')
+    }
+    return {...record,title:value('title'),category,status,source,credit:value('credit'),body:value('body',9000),updatedAt:new Date().toISOString()}
+  }
   if(section==='library'){
     const category=value('category')
     if(!['mantra','aarti','chalisa'].includes(category))fail(400,'Choose a library category.')

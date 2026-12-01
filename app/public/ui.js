@@ -10,7 +10,7 @@ const formatDate = date => new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',t
 const short = id => id.slice(0,8).toUpperCase()
 let user, catalog, googleSignIn
 let noticeTimer
-const nav = [['home','Home'],['poojas','Poojas'],['temples','Temples'],['chadhava','Chadhava'],['events','Events'],['panchang','Panchang'],['astrology','Astrology'],['library','Library'],['consult','Consult']]
+const nav = [['home','Home'],['poojas','Poojas'],['temples','Temples'],['chadhava','Chadhava'],['events','Events'],['panchang','Panchang'],['astrology','Astrology'],['library','Library'],['consult','Consult'],['blogs','Blogs']]
 const names = {chadhava:'Chadhava',store:'Shop request',pooja:'Pooja',daan:'Daan',astrology:'Astrology',consultation:'Consultation',support:'Support'}
 const symbols = {mandir:'diya',temples:'pin',chadhava:'heart',devotional:'book',community:'chat',store:'list',poojas:'diya',panchang:'calendar',astrology:'stars',library:'book',daan:'heart',consult:'chat',jaap:'mala',requests:'list'}
 const paths = {
@@ -193,9 +193,12 @@ function setupTourCarousel(track) {
   },2000)
 }
 function home() {
+  const hero=catalog.sitePhotos?.find(item=>item.id==='home-hero')
+  const heroImage=hero?.managedPhoto===undefined?'<div class="hero-image" role="img" aria-label="Illustration of a sandstone temple at dawn"></div>':
+    hero.managedPhoto?'<div class="hero-image managed-hero"><img src="'+escape(hero.managedPhoto)+'" alt=""></div>':''
   const quick = [['poojas','Book a Pooja'],['panchang','Panchang'],['astrology','Kundli & Milan'],['jaap','Jaap Mala'],['library','Ritual Guides'],['consult','Consult an Acharya'],['requests','My Requests'],['mandir','My Mandir'],['temples','Temple Directory'],['chadhava','Chadhava'],['devotional','Devotional Library'],['community','Community'],['store','Store']]
   main.innerHTML = '<div class="welcome"><p>'+icon('pin')+' Ujjain, Madhya Pradesh</p><span>'+new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeZone:'Asia/Kolkata'}).format(new Date())+'</span></div>'+
-    '<section class="hero"><div class="hero-copy"><p class="eyebrow">POOJA ON YOUR BEHALF</p><h1>Bring the sacred<br>closer to home.</h1><p>Request a pooja in Ujjain, follow your Sankalp from anywhere, and receive a complimentary ritual video.</p><div class="actions">'+link('Explore poojas','poojas','primary gold')+link('Plan a visit','library/pilgrimage','hero-link')+'</div></div><div class="hero-image" role="img" aria-label="Illustration of a sandstone temple at dawn"></div></section>'+
+    '<section class="hero"><div class="hero-copy"><p class="eyebrow">POOJA ON YOUR BEHALF</p><h1>Bring the sacred<br>closer to home.</h1><p>Request a pooja in Ujjain, follow your Sankalp from anywhere, and receive a complimentary ritual video.</p><div class="actions">'+link('Explore poojas','poojas','primary gold')+link('Plan a visit','library/pilgrimage','hero-link')+'</div></div>'+heroImage+'</section>'+
     '<div class="benefits"><span>'+icon('check')+' Complimentary ritual video</span><span>'+icon('check')+' Free Prasad</span><span>'+icon('check')+' Delivery within India</span></div>'+
     homeTours()+'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>'+
     '<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>'+panditProfiles()
@@ -984,11 +987,17 @@ async function shop(page,version,subpage) {
 function publishEvent() {
   const choices=kind=>kind==='pooja'?catalog.rituals:devotion.chadhava
   const options=kind=>select('service','Ritual',choices(kind).map(x=>[x.id,x.name]))
+  let saved
   open('Publish a temple event',formBody(input('title','Event name')+area('description','Description')+
     select('kind','Service',[['pooja','Pooja'],['chadhava','Chadhava']])+'<div id="ritual-option">'+options('pooja')+'</div>'+
-    select('temple','Temple',devotion.temples.map(x=>[x.id,x.name]))+input('day','Event date',{type:'date',value:today(),min:today()}),'Publish'),()=>{
+    select('temple','Temple',devotion.temples.map(x=>[x.id,x.name]))+input('day','Event date',{type:'date',value:today(),min:today()})+entryPhotoFields('events'),'Publish'),()=>{
       $('select[name=kind]',modal).onchange=event=>{$('#ritual-option',modal).innerHTML=options(event.target.value)}
-      submitForm(values=>api('events','POST',values),()=>{dialog.close();render()})
+      wirePhotoFields()
+      submitForm(async values=>{
+        const {photoData,fields}=await preparePhotoFields(values)
+        saved=saved?await api('events/'+saved.id,'PATCH',fields):await api('events','POST',fields)
+        if(photoData!==undefined)await api('photos/events/'+saved.id,'PATCH',{data:photoData})
+      },()=>{dialog.close();render()})
     })
 }
 async function ritualEvents(version,subpage,step) {
@@ -1123,7 +1132,7 @@ function productDetail(item) {
   if (action) action.onclick=()=>hasOperationsAccess(user)?productForm(item):user?quantityForm(item):auth('login',()=>quantityForm(item))
 }
 
-const adminTabs=[['pandits','Pandits'],['poojas','Poojas'],['events','Events'],['tours','Tour packages'],['stays','Stay packages'],['temples','Temples'],['library','Library'],['users','Users']]
+const adminTabs=[['pandits','Pandits'],['poojas','Poojas'],['events','Events'],['tours','Tour packages'],['stays','Stay packages'],['temples','Temples'],['library','Library'],['blogs','Blogs'],['site','Site photos'],['users','Users']]
 async function photoData(file){
   if(!file?.size)throw new Error('Choose a photo to upload.')
   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPEG, PNG or WebP photo.')
@@ -1145,23 +1154,61 @@ async function photoData(file){
   for(let offset=0;offset<bytes.length;offset+=16384)binary+=String.fromCharCode(...bytes.subarray(offset,offset+16384))
   return btoa(binary)
 }
-function editEntryPhoto(section,row,refresh){
+function entryPhotoFields(section,row={}){
   const fallback=section==='temples'?row.photo?.url:
     section==='pandits'&&row.photo?'/'+row.photo+'.jpg':
-    section==='tours'?tourPhoto(row)?.url:''
+    section==='tours'&&row.tour?tourPhoto(row)?.url:section==='site'?'/hero.webp':''
   const current=entryPhoto(row,fallback)
-  open('Photo for '+(row.name||row.title),formBody(entryImage(row,current)+
+  return '<fieldset class="entry-photo-fields"><legend>Photo</legend>'+entryImage(row,current)+
     '<label>'+ (current?'Replace photo':'Upload photo')+'<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>'+
     '<small>JPEG, PNG or WebP. Large photos are resized when possible.</small>'+
-    (current?'<label class="tick"><input type="checkbox" name="remove"> Remove current photo</label>':''),'Save photo'),()=>{
-    const file=$('[name=photo]',modal)
-    const remove=$('[name=remove]',modal)
-    if(remove)remove.onchange=()=>{file.disabled=remove.checked}
+    (current?'<label class="tick"><input type="checkbox" name="removePhoto"> Remove current photo</label>':'')+'</fieldset>'
+}
+function wirePhotoFields(){
+  const file=$('[name=photo]',modal)
+  const remove=$('[name=removePhoto]',modal)
+  if(remove)remove.onchange=()=>{file.disabled=remove.checked}
+}
+async function preparePhotoFields({photo,removePhoto,...fields}){
+  return {fields,photoData:removePhoto?null:photo?.size?await photoData(photo):undefined}
+}
+function editEntryPhoto(section,row,refresh){
+  open('Photo for '+(row.name||row.title),formBody(entryPhotoFields(section,row),'Save photo'),()=>{
+    wirePhotoFields()
     submitForm(async values=>{
-      await api('photos/'+section+'/'+row.id,'PATCH',{data:values.remove?null:await photoData(values.photo)})
+      const {photoData}=await preparePhotoFields(values)
+      if(photoData===undefined)throw new Error('Choose a photo or select Remove current photo.')
+      await api('photos/'+section+'/'+row.id,'PATCH',{data:photoData})
       catalog=await api('catalog')
     },()=>{dialog.close();inform('Photo saved.');refresh()})
   })
+}
+async function blogsPage(version,id){
+  const title='Blogs'
+  main.innerHTML=heading('AVANTIKA',title,'Newspaper and media coverage, articles, and reviews.')+'<p id="blog-content" role="status">Loading…</p>'
+  try{
+    const {categories,posts}=await api('blogs')
+    if(version!==renderNumber)return
+    if(id){
+      const post=posts.find(entry=>entry.id===id)
+      if(!post)return missingPage('blogs','All posts')
+      main.innerHTML=breadcrumbs([[title,'blogs'],[post.title]])+heading(escape(categories[post.category]),escape(post.title),escape(post.credit))+
+        '<article class="card info detail-body">'+entryImage(post)+post.body.split(/\r?\n\s*\r?\n/).map(paragraph=>'<p class="blog-text">'+escape(paragraph)+'</p>').join('')+
+        (post.source?externalTempleLink('View original source',post.source):'')+'</article>'
+      return
+    }
+    $('#blog-content').outerHTML=select('blogCategory','Category',[['','All categories'],...Object.entries(categories)])+
+      '<div id="blog-list" class="grid section"></div>'
+    const filter=$('[name=blogCategory]',main)
+    const draw=()=>{
+      $('#blog-list').innerHTML=posts.filter(post=>!filter.value||post.category===filter.value).map(post=>
+        '<article class="card info">'+entryImage(post)+'<p class="eyebrow">'+escape(categories[post.category])+'</p><h2>'+escape(post.title)+'</h2>'+
+        '<p>'+escape(post.credit)+'</p><p>'+escape(post.body.length>180?post.body.slice(0,177).trimEnd()+'…':post.body)+'</p>'+
+        link('Read more','blogs/'+post.id,'secondary')+'</article>').join('')||'<p>No published posts in this category.</p>'
+    }
+    filter.onchange=draw
+    draw()
+  }catch(error){if(version===renderNumber)$('#blog-content').textContent=error.message}
 }
 function adminFieldValue(row,key){
   if(row.stayPackage&&Object.hasOwn(row.stayPackage,key))return row.stayPackage[key]
@@ -1185,7 +1232,7 @@ async function adminPage(version,section='pandits'){
     '<p>'+link('Requests dashboard','requests','secondary')+' '+link('Manage store','store','secondary')+' '+link('Manage devotional posts','devotional','secondary')+'</p>'+
     '<section id="admin-content" class="card info"><p role="status">Loading '+escape(label)+'…</p></section>'
   const target=$('#admin-content')
-  const events=section==='events', users=section==='users'
+  const events=section==='events', users=section==='users', blogs=section==='blogs', site=section==='site'
   const endpoint=events?'events':'admin/'+section
   const eventFields=[['title','Title'],['description','Description','textarea'],['day','Event date','date']]
   let search='',offset=0
@@ -1195,7 +1242,7 @@ async function adminPage(version,section='pandits'){
       if(version!==renderNumber||!target.isConnected)return
       const rows=events?data.events:users?data.users:data.rows
       const fields=events?eventFields:users?[['name','Name']]:data.fields
-      target.innerHTML='<div class="section-top"><h2>'+escape(label)+'</h2>'+button('Add entry','id="admin-add"')+'</div>'+
+      target.innerHTML='<div class="section-top"><h2>'+escape(label)+'</h2>'+(site?'':button('Add entry','id="admin-add"'))+'</div>'+
         (users?'<form id="admin-search">'+input('q','Search users',{required:false,value:search})+button('Search','type="submit"','secondary')+'</form>':
           '<label>Filter entries<input id="admin-filter" type="search"></label>')+
         '<div id="admin-rows"></div>'+
@@ -1203,35 +1250,51 @@ async function adminPage(version,section='pandits'){
           (data.more?button('Next 50','id="admin-next"','secondary'):'')+'</div>':'')
       const draw=(query='')=>{
         $('#admin-rows').innerHTML=rows.map((row,i)=>({row,i})).filter(({row})=>[row.name,row.title,row.id].some(value=>String(value||'').toLowerCase().includes(query))).map(({row,i})=>
-          '<article class="festival-entry"><h3>'+escape(row.name||row.title)+'</h3><p>'+
-          escape(users?row.email+' · '+row.role:events?row.day+' · '+(row.active?'Published':'Unpublished'):row.id)+'</p>'+
+          '<article class="festival-entry"><h3>'+escape(row.name||row.title)+'</h3>'+
+          (site?'':'<p>'+escape(users?row.email+' · '+row.role:events?row.day+' · '+(row.active?'Published':'Unpublished'):blogs?(row.status==='published'?'Published':'Draft'):row.id)+'</p>')+
           button('Edit','data-admin-edit="'+i+'"','secondary')+
-          (users?'':button('Photo','data-admin-photo="'+i+'"','secondary'))+
+          (blogs?button('Delete','data-admin-delete="'+i+'"','secondary'):'')+
           (events?button(row.active?'Unpublish':'Publish','data-admin-active="'+i+'"','secondary'):'')+'</article>').join('')||'<p>No matching entries.</p>'
         for(const control of target.querySelectorAll('[data-admin-edit]'))control.onclick=()=>edit(rows[Number(control.dataset.adminEdit)])
-        for(const control of target.querySelectorAll('[data-admin-photo]'))control.onclick=()=>editEntryPhoto(section,rows[Number(control.dataset.adminPhoto)],show)
+        for(const control of target.querySelectorAll('[data-admin-delete]'))control.onclick=()=>{
+          const row=rows[Number(control.dataset.adminDelete)]
+          open('Delete '+row.title,formBody('<p>This permanently removes the post and its photo.</p>','Delete post'),()=>submitForm(
+            ()=>api(endpoint,'DELETE',{id:row.id}),()=>{dialog.close();inform('Post deleted.');show()}))
+        }
         for(const control of target.querySelectorAll('[data-admin-active]'))control.onclick=async()=>{
           const row=rows[Number(control.dataset.adminActive)]
           try{await api('events/'+row.id,'PATCH',{active:!row.active});await show()}catch(error){inform(error.message)}
         }
       }
-      const edit=row=>{
-        if(events&&!row)return publishEvent()
+      const edit=async row=>{
+        if(site)return editEntryPhoto(section,row,show)
+        if(events&&!row){
+          try{devotion=await api('devotional');if(version===renderNumber)publishEvent()}catch(error){inform(error.message)}
+          return
+        }
         const specs=users&&!row?[...fields,['email','Email','email'],['password','Initial password','password'],['role','Role',user.role==='superadmin'?'devotee,pandit,admin':'devotee,pandit']]:fields
         const body=specs.map(([key,title,type])=>{
           const value=adminFieldValue(row||{},key)??''
           if(type==='textarea')return '<label>'+escape(title)+'<textarea name="'+key+'" rows="5">'+escape(value)+'</textarea></label>'
-          if(type?.includes(','))return '<label>'+escape(title)+'<select name="'+key+'">'+type.split(',').map(option=>
-            '<option '+(value===option?'selected':'')+'>'+escape(option)+'</option>').join('')+'</select></label>'
-          return input(key,title,{value,type,required:!['fee','hindi'].includes(key)})
+          const options=Array.isArray(type)?type:type?.includes(',')?type.split(',').map(option=>[option,option]):null
+          if(options)return '<label>'+escape(title)+'<select name="'+key+'">'+options.map(([option,label])=>
+            '<option value="'+escape(option)+'" '+(value===option?'selected':'')+'>'+escape(label)+'</option>').join('')+'</select></label>'
+          return input(key,title,{value,type,required:!['fee','hindi','source'].includes(key)})
         }).join('')
-        open((row?'Edit ':'Add ')+label.toLowerCase(),formBody(body,'Save'),()=>submitForm(
+        let savedId=row?.id
+        open((row?'Edit ':'Add ')+label.toLowerCase(),formBody(body+(users?'':entryPhotoFields(section,row)),'Save'),()=>{
+          wirePhotoFields()
+          submitForm(
           async values=>{
-            await api(events?'events/'+row.id:endpoint,row?'PATCH':'POST',{...values,id:row?.id})
-            if(!users&&!events)catalog=await api('catalog')
-          },()=>{dialog.close();inform('Saved.');show()}))
+            const {fields,photoData}=await preparePhotoFields(values)
+            const {id}=await api(events?'events/'+row.id:endpoint,savedId?'PATCH':'POST',{...fields,id:savedId,...(events?{}:{photoData})})
+            savedId=id
+            if(events&&photoData!==undefined)await api('photos/events/'+id,'PATCH',{data:photoData})
+            if(!users&&!events&&!blogs)catalog=await api('catalog')
+          },()=>{dialog.close();inform('Saved.');show()})
+        })
       }
-      $('#admin-add').onclick=()=>edit()
+      if(!site)$('#admin-add').onclick=()=>edit()
       if(users){
         $('#admin-search').onsubmit=event=>{event.preventDefault();search=event.currentTarget.elements.q.value;offset=0;show()}
         if($('#admin-prev'))$('#admin-prev').onclick=()=>{offset-=50;show()}
@@ -1272,6 +1335,7 @@ function render() {
   else if (page==='panchang') panchang(version,subpage,step)
   else if (['astrology','consult'].includes(page)) servicePage(page,subpage,step)
   else if (page==='library') library(subpage,step,extra)
+  else if (page==='blogs') step?missingPage('blogs','All posts'):blogsPage(version,subpage)
   else if (page==='jaap') jaap()
   else if (page==='requests') requests(version,subpage)
   else if (page==='admin') adminPage(version,subpage)

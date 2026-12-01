@@ -150,6 +150,13 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--wine);flex:none}
 .temple-card{overflow:hidden}
 .temple-photo{margin:0;min-width:0}
 .entry-photo{display:block;width:100%;max-height:360px;aspect-ratio:3/2;object-fit:contain;background:var(--paper);border-radius:8px}
+.entry-photo-fields{display:grid;gap:8px;min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px;margin:0}
+.entry-photo-fields .entry-photo{max-height:180px}
+.hero .managed-hero{background:none}
+.managed-hero img{width:100%;height:100%;object-fit:cover}
+.managed-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#48172f,#48172f33 60%,transparent)}
+@media(max-width:520px){.managed-hero::after{background:linear-gradient(90deg,#42182df5,#42182d80)}}
+.blog-text{white-space:pre-line;overflow-wrap:anywhere}
 .ritual>.entry-photo{object-fit:cover}
 .temple-photo img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:var(--paper)}
 .temple-photo figcaption{padding:8px 0;font-size:.85rem;overflow-wrap:anywhere}
