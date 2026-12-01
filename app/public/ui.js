@@ -5,6 +5,7 @@ const dialog = $('#dialog')
 const modal = $('#modal')
 const navigation = $('#nav')
 const navToggle = $('#nav-toggle')
+const helpAgent = $('#help-agent')
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value)
 const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata'}).format(new Date())
@@ -52,13 +53,52 @@ async function api(path, method='GET', data) {
   return value
 }
 function open(title, html, wiring) {
+  dialog.setAttribute('aria-label',title)
   modal.innerHTML = '<div class="modal-title"><h2>'+escape(title)+'</h2><button class="icon-button" aria-label="Close dialog">×</button></div>'+html
   $('.icon-button',modal).onclick = () => dialog.close()
   wiring?.()
   if (!dialog.open) dialog.showModal()
 }
+const helpTopics=[
+  {label:'Book a pooja',match:/\b(pooja|puja|ritual|pandit|sankalp)\b|पूजा/i,answer:'Choose a pooja, open its details, and select Request pooja. You can request an in-person visit or a pooja on your behalf.',route:'poojas',link:'Browse poojas'},
+  {label:'Track a request',match:/\b(track|request|status|prasad|delivery|video|cancel|order)\b|प्रसाद/i,answer:'Sign in and open My requests. Select a request to see its status, video, or courier link when available.',route:'requests',link:'My requests'},
+  {label:'Tour and stay packages',match:/\b(tour|stay|package|hotel|room|darshan|travel)\b|दर्शन/i,answer:'Open Tour packages to compare itineraries and Ujjain stay options. Send a request with your dates and group size for a quote.',route:'poojas/packages',link:'View packages'},
+  {label:'Panchang and astrology',match:/\b(panchang|festival|tithi|kundli|astrology|horoscope)\b|पंचांग|कुंडली/i,answer:'Panchang shows daily timings and observances. Astrology has Kundli, Kundli Milan, and Gochar tools.',route:'panchang',link:'Open Panchang'},
+  {label:'Account and sign-in',match:/\b(account|password|login|sign[ -]in|register)\b/i,answer:'Use Sign in at the top of the site. If you are locked out, contact support. Share your email address with support only when needed and keep your password private.',route:'support',link:'Contact support'},
+  {label:'Contact support',match:/\b(support|contact|human|agent|help)\b|सहायता/i,answer:'Open Help and support to submit a ticket. Sign in first so you can track the response in My requests.',route:'support',link:'Help and support'}
+]
+function askForHelp(){
+  open('Ask for help','<p>Ask about using Avantika or choose a topic.</p><div class="help-topics">'+
+    helpTopics.slice(0,4).map((topic,i)=>button(escape(topic.label),'type="button" data-help-topic="'+i+'"','secondary')).join('')+
+    '</div><div class="help-messages" role="log" aria-label="Help conversation"></div>'+
+    '<form class="help-form">'+input('question','Your question',{type:'search',maxlength:300})+button('Ask','type="submit"')+'</form>'+
+    '<p class="help-contact">'+link('Contact support','support','breadcrumb-link')+'</p>',()=>{
+    const messages=$('.help-messages',modal)
+    const form=$('.help-form',modal)
+    const reply=(question,topic)=>{
+      const answer=topic||{answer:'I couldn’t match that question to a help topic. Choose a topic above or contact support for help.',route:'support',link:'Help and support'}
+      messages.insertAdjacentHTML('beforeend','<div class="help-exchange"><p class="help-question">'+escape(question)+'</p><p>'+
+        escape(answer.answer)+' '+link(escape(answer.link),answer.route,'breadcrumb-link')+'</p></div>')
+      messages.scrollTop=messages.scrollHeight
+    }
+    for(const control of modal.querySelectorAll('[data-help-topic]'))control.onclick=()=>{
+      const topic=helpTopics[Number(control.dataset.helpTopic)]
+      reply(topic.label,topic)
+    }
+    form.onsubmit=event=>{
+      event.preventDefault()
+      const question=form.elements.question.value.trim().slice(0,300)
+      if(!question)return
+      const tracking=/\b(track|status|cancel)\b/i.test(question)
+      reply(question,tracking?helpTopics[1]:helpTopics.find(topic=>topic.match.test(question)))
+      form.reset()
+    }
+    messages.addEventListener('click',event=>{if(event.target.closest('a'))dialog.close()})
+    $('.help-contact a',modal).onclick=()=>dialog.close()
+  })
+}
 let passwordFieldCount=0
-function input(name,label,{type='text',required=true,value='',min='',max='',hint='',autocomplete='new-password',minlength=0}={}) {
+function input(name,label,{type='text',required=true,value='',min='',max='',hint='',autocomplete='new-password',minlength=0,maxlength=0}={}) {
   if(type==='password'){
     const id='password-field-'+ ++passwordFieldCount
     return '<div class="password-field"><label for="'+id+'">'+escape(label)+'</label><div class="password-control">'+
@@ -66,7 +106,7 @@ function input(name,label,{type='text',required=true,value='',min='',max='',hint
       (minlength?'minlength="'+minlength+'" ':'')+'><button type="button" class="password-toggle" aria-label="Show password" aria-controls="'+id+'">'+icon('eye')+'</button>'+
       '</div>'+(hint?'<small>'+escape(hint)+'</small>':'')+'</div>'
   }
-  return '<label>'+escape(label)+'<input name="'+name+'" type="'+type+'" value="'+escape(value)+'" '+(required?'required ':'')+(min?'min="'+min+'" ':'')+(max?'max="'+max+'" ':'')+(type==='number'?'step="1" ':'')+'>'+ (hint?'<small>'+escape(hint)+'</small>':'')+'</label>'
+  return '<label>'+escape(label)+'<input name="'+name+'" type="'+type+'" value="'+escape(value)+'" '+(required?'required ':'')+(min?'min="'+min+'" ':'')+(max?'max="'+max+'" ':'')+(maxlength?'maxlength="'+maxlength+'" ':'')+(type==='number'?'step="1" ':'')+'>'+ (hint?'<small>'+escape(hint)+'</small>':'')+'</label>'
 }
 document.addEventListener('click',event=>{
   const toggle=event.target.closest('.password-toggle')
@@ -1359,6 +1399,7 @@ async function adminPage(version,section='pandits'){
 }
 function render() {
   const version=++renderNumber
+  helpAgent.hidden=Boolean(user?.passwordChangeNeeded)
   if(user?.passwordChangeNeeded){
     $('#nav').innerHTML=''
     navToggle.hidden=true
@@ -1416,6 +1457,8 @@ main.addEventListener('click',event=>{
   else if (data.transition||data.cancel) changeRequest(data.transition||data.cancel,Boolean(data.cancel))
 })
 $('#account').onclick = account
+helpAgent.innerHTML=icon('chat')+'<span>Ask for help</span>'
+helpAgent.onclick=askForHelp
 function setNavigation(open) {
   navToggle.setAttribute('aria-expanded',String(open))
   navToggle.setAttribute('aria-label',open?'Close navigation':'Open navigation')
