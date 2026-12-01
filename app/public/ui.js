@@ -5,6 +5,8 @@ const dialog = $('#dialog')
 const modal = $('#modal')
 const navigation = $('#nav')
 const navToggle = $('#nav-toggle')
+const navDrawer = $('#nav-drawer')
+const drawerLinks = $('#drawer-links')
 const helpAgent = $('#help-agent')
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value)
@@ -14,7 +16,7 @@ const requestTimestamp = new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',tim
 const short = id => id.slice(0,8).toUpperCase()
 let user, catalog, googleSignIn
 let noticeTimer
-const nav = [['home','Home'],['poojas','Poojas'],['temples','Temples'],['chadhava','Chadhava'],['events','Events'],['panchang','Panchang'],['astrology','Astrology'],['library','Library'],['consult','Consult'],['blogs','Blogs']]
+const nav = [['home','Home','home'],['poojas','Poojas','diya'],['poojas/packages','Packages','luggage'],['temples','Temples','pin'],['chadhava','Chadhava','heart'],['events','Events','calendar'],['panchang','Panchang','sun'],['astrology','Astrology','stars'],['library','Library','book'],['consult','Consult','chat'],['blogs','Blogs','list']]
 const names = {chadhava:'Chadhava',store:'Shop request',pooja:'Pooja',daan:'Daan',astrology:'Astrology',consultation:'Consultation',support:'Support'}
 const symbols = {mandir:'diya',temples:'pin',chadhava:'heart',devotional:'book',community:'chat',store:'list',poojas:'diya',panchang:'calendar',astrology:'stars',library:'book',daan:'heart',consult:'chat',jaap:'mala',requests:'list'}
 const paths = {
@@ -32,6 +34,9 @@ const paths = {
  eyeOff:'M3 3l18 18 M10 6.2c.6-.1 1.3-.2 2-.2 6.4 0 10 6 10 6a15 15 0 0 1-3 3.3 M6 7.7A15 15 0 0 0 2 12s3.6 6 10 6c1.5 0 2.8-.3 4-.8',
  menu:'M4 6h16 M4 12h16 M4 18h16',
  close:'M6 6l12 12 M18 6L6 18',
+ home:'M3 11l9-8 9 8 M5 10v11h14V10 M10 21v-6h4v6',
+ luggage:'M5 7h14v13H5Z M9 7V4h6v3 M9 10v7 M15 10v7',
+ people:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
  check:'m4 12 5 5L20 6',
  sun:'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M19 5l-1 1 M6 18l-1 1'
 }
@@ -1401,7 +1406,7 @@ function render() {
   const version=++renderNumber
   helpAgent.hidden=Boolean(user?.passwordChangeNeeded)
   if(user?.passwordChangeNeeded){
-    $('#nav').innerHTML=''
+    navigation.innerHTML=drawerLinks.innerHTML=''
     navToggle.hidden=true
     $('#account').textContent='Account'
     main.innerHTML=heading('ACCOUNT SETUP','Change your initial password','Choose a new password of at least 12 characters before opening the admin panel.')+
@@ -1421,9 +1426,13 @@ function render() {
     history.replaceState(history.state,'','#panchang')
   }
   if (extra&&!(page==='library'&&subpage==='scriptures')) return missingPage('home','Home')
-  const items=hasOperationsAccess(user)?[...nav,['requests','Dashboard'],['admin','Admin']]:user?.role==='pandit'?[...nav,['requests','Dashboard']]:nav
+  const items=hasOperationsAccess(user)?[...nav,['requests','Dashboard','list'],['admin','Admin','people']]:user?.role==='pandit'?[...nav,['requests','Dashboard','list']]:nav
   navToggle.hidden=false
-  $('#nav').innerHTML=items.map(([path,label])=>'<a href="#'+path+'" '+(page===path?'aria-current="page"':'')+'>'+label+'</a>').join('')
+  const active=page==='poojas'&&(subpage==='packages'||catalog.rituals.some(item=>item.id===subpage&&(item.tour||item.stayPackage)))?'poojas/packages':page
+  const menu=withIcons=>items.map(([path,label,glyph])=>'<a href="#'+path+'" '+(active===path?'aria-current="page"':'')+'>'+
+    (withIcons?icon(glyph):'')+label+'</a>').join('')
+  navigation.innerHTML=menu(false)
+  drawerLinks.innerHTML=menu(true)
   $('#account').textContent=user?'Account':'Sign in'
   if (!page||page==='home') home()
   else if (page==='poojas') subpage?ritualDetail(subpage,step):poojas()
@@ -1459,25 +1468,22 @@ main.addEventListener('click',event=>{
 $('#account').onclick = account
 helpAgent.innerHTML=icon('chat')+'<span>Ask for help</span>'
 helpAgent.onclick=askForHelp
-function setNavigation(open) {
-  navToggle.setAttribute('aria-expanded',String(open))
-  navToggle.setAttribute('aria-label',open?'Close navigation':'Open navigation')
-  navToggle.innerHTML=icon(open?'close':'menu')
-  navigation.classList.toggle('is-open',open)
+const drawerClose=$('#drawer-close')
+const phoneNavigation=matchMedia('(max-width:520px)')
+navToggle.innerHTML=icon('menu')
+drawerClose.innerHTML=icon('close')
+navToggle.onclick=()=>{
+  navDrawer.showModal()
+  navToggle.setAttribute('aria-expanded','true')
 }
-navToggle.onclick=()=>setNavigation(navToggle.getAttribute('aria-expanded')!=='true')
-navigation.addEventListener('click',event=>{
-  if(!event.target.closest('a'))return
-  if(navToggle.getAttribute('aria-expanded')==='true'&&navToggle.getClientRects().length)navToggle.focus()
-  setNavigation(false)
+drawerClose.onclick=()=>navDrawer.close()
+navDrawer.addEventListener('close',()=>{if(!navDrawer.open)navToggle.setAttribute('aria-expanded','false')})
+navDrawer.addEventListener('click',event=>{
+  if(event.target.closest('a'))navDrawer.close()
+  if(event.target===navDrawer&&event.clientX>navDrawer.getBoundingClientRect().right)navDrawer.close()
 })
-$('.header-inner').addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||navToggle.getAttribute('aria-expanded')!=='true'||!navToggle.getClientRects().length)return
-  setNavigation(false)
-  navToggle.focus()
-})
-setNavigation(false)
-addEventListener('hashchange',()=>{ if (dialog.open) dialog.close(); setNavigation(false);render(); window.scrollTo(0,0) })
+phoneNavigation.addEventListener('change',event=>{if(!event.matches&&navDrawer.open)navDrawer.close()})
+addEventListener('hashchange',()=>{ if (dialog.open) dialog.close(); if(navDrawer.open)navDrawer.close();render(); window.scrollTo(0,0) })
 try {
   const [data,session]=await Promise.all([api('catalog').catch(()=>fetch('/catalog.json').then(response=>response.json())),api('session')])
   catalog=data
