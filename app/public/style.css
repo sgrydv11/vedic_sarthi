@@ -230,6 +230,5 @@ h1,h2,h3,p,.primary,.secondary,.hero-link,summary,.tabs a,.breadcrumbs li{overfl
 .tour-heading-row h2{margin:0;line-height:1.15}
 .tour-heading-row .secondary{flex:none}
 .tour-controls{display:flex;gap:.45rem}
-.tour-arrow{min-width:42px;padding:.45rem}
 .tour-image{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;border-radius:10px;margin-bottom:.75rem;background:#f2e6df}
 @media(max-width:440px){.tour-heading-row h2{font-size:1.35rem}.tour-heading-row .secondary{font-size:.78rem;padding-inline:.55rem}}

@@ -111,22 +111,60 @@ function panditProfiles() {
 function tourImage(tour) {
   return tour.image?'<img class="tour-image" src="/'+escape(tour.image.path)+'" alt="'+escape(tour.image.alt)+'" width="735" height="490" loading="lazy">':''
 }
-function tourCards() {
-  return catalog.rituals.filter(item=>item.tour).map(item=>
-    '<article class="card info tour-card">'+tourImage(item.tour)+'<p class="eyebrow">'+escape(item.tour.category+' · '+item.tour.duration)+'</p><h3>'+escape(item.name)+'</h3>'+
+function tourCards(repeatPhotos=false) {
+  const tours=catalog.rituals.filter(item=>item.tour)
+  const photos=tours.flatMap(item=>item.tour.image?[item.tour.image]:[])
+  return tours.map((item,index)=>{
+    const image=item.tour.image||(repeatPhotos&&photos.length?{path:photos[index%photos.length].path,alt:''}:null)
+    return '<article class="card info tour-card">'+tourImage({image})+'<p class="eyebrow">'+escape(item.tour.category+' · '+item.tour.duration)+'</p><h3>'+escape(item.name)+'</h3>'+
     '<p>'+escape(item.place)+'</p><div class="actions">'+link('View itinerary','poojas/'+item.id,'secondary')+
-    link('Request tour','poojas/'+item.id+'/book','primary')+'</div></article>').join('')
-}
-function tourArrow(direction,label) {
-  return '<button type="button" class="secondary tour-arrow" aria-label="'+label+'" aria-controls="home-tours" data-tour-scroll="'+direction+'">'+
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+
-    (direction<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'"/></svg></button>'
+    link('Request tour','poojas/'+item.id+'/book','primary')+'</div></article>'
+  }).join('')
 }
 function homeTours() {
   return '<section class="section" aria-labelledby="tour-heading"><div class="tour-heading-row"><h2 id="tour-heading">Tour packages</h2>'+
-    link('View all packages','poojas/packages','secondary')+'</div><div class="tour-controls">'+
-    tourArrow(-1,'Previous tour')+tourArrow(1,'Next tour')+'</div>'+
-    '<div class="tour-carousel" id="home-tours" tabindex="0" aria-label="Tour packages carousel">'+tourCards()+'</div></section>'
+    link('View all packages','poojas/packages','secondary')+'</div>'+
+    '<div class="tour-controls"><button type="button" class="secondary" id="tour-autoplay" aria-controls="home-tours">Pause slideshow</button></div>'+
+    '<div class="tour-carousel" id="home-tours" tabindex="0" aria-label="Tour packages carousel">'+tourCards(true)+'</div></section>'
+}
+function setupTourCarousel(track,control) {
+  const originals=[...track.children]
+  if(originals.length<2){control.hidden=true;return}
+  const duplicate=card=>{
+    const copy=card.cloneNode(true)
+    copy.setAttribute('aria-hidden','true')
+    for(const anchor of copy.querySelectorAll('a'))anchor.tabIndex=-1
+    return copy
+  }
+  track.prepend(...originals.map(duplicate))
+  const trailing=originals.map(duplicate)
+  track.append(...trailing)
+  const distance=(from,to)=>to.getBoundingClientRect().left-from.getBoundingClientRect().left
+  const step=()=>distance(originals[0],originals[1])
+  const span=()=>distance(originals[0],trailing[0])
+  track.scrollLeft=span()
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  let paused=reduced.matches
+  const label=()=>{control.textContent=paused?'Play slideshow':'Pause slideshow'}
+  label()
+  let settle
+  const normalize=()=>{
+    const width=span()
+    if(!width)return
+    if(track.scrollLeft<width-1)track.scrollLeft+=width
+    else if(track.scrollLeft>=2*width-1)track.scrollLeft-=width
+  }
+  track.addEventListener('scroll',()=>{
+    clearTimeout(settle)
+    settle=setTimeout(normalize,120)
+  },{passive:true})
+  control.onclick=()=>{paused=!paused;label()}
+  const timer=setInterval(()=>{
+    if(!track.isConnected){clearInterval(timer);return}
+    if(paused||document.hidden||track.matches(':hover,:focus-within'))return
+    normalize()
+    track.scrollBy({left:step(),behavior:reduced.matches?'instant':'smooth'})
+  },2000)
 }
 function home() {
   const quick = [['poojas','Book a Pooja'],['panchang','Panchang'],['astrology','Kundli & Milan'],['jaap','Jaap Mala'],['library','Ritual Guides'],['consult','Consult an Acharya'],['requests','My Requests'],['mandir','My Mandir'],['temples','Temple Directory'],['chadhava','Chadhava'],['devotional','Devotional Library'],['community','Community'],['store','Store']]
@@ -135,11 +173,7 @@ function home() {
     '<div class="benefits"><span>'+icon('check')+' Complimentary ritual video</span><span>'+icon('check')+' Free Prasad</span><span>'+icon('check')+' Delivery within India</span></div>'+
     homeTours()+'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>'+
     '<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>'+panditProfiles()
-  const track=$('#home-tours')
-  const first=track.firstElementChild
-  for(const control of main.querySelectorAll('[data-tour-scroll]'))control.onclick=()=>{
-    track.scrollBy({left:Number(control.dataset.tourScroll)*(first.offsetWidth+12),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
-  }
+  setupTourCarousel($('#home-tours'),$('#tour-autoplay'))
 }
 function poojas() {
   const unique=values=>[...new Set(values)].sort((a,b)=>a.localeCompare(b))
