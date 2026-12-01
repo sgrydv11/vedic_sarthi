@@ -1,4 +1,5 @@
 {
+  "pandits": [{"id": "pandit-arvind", "name": "Pandit Arvind Shastri", "photo": "pandit-arvind", "topics": "Vedic pooja · Sankalp", "intro": "Explore how to prepare a Sankalp and what to gather before requesting a pooja.", "fictional": true}, {"id": "pandit-madhav", "name": "Pandit Madhav Acharya", "photo": "pandit-madhav", "topics": "Karmkand · Family ceremonies", "intro": "Explore traditional ceremony preparations and customs to discuss with your family and priest.", "fictional": true}],
   "rituals": [
     {
       "id": "rudrabhishek",

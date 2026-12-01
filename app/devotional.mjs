@@ -24,12 +24,12 @@ const initial = [
 export function devotionalApi(db,{send,read,field,date,href,fail,today,randomUUID}) {
 
   const addContent = db.prepare('INSERT OR IGNORE INTO devotional_content VALUES (?,?,?,?,?,?,?,?)')
-  return async function devotional(req,res,path,user) {
+  return async function devotional(req,res,path,user,publicTopics=topics) {
     const method=req.method
     if (path==='/api/devotional' && method==='GET') {
       const content = await db.prepare('SELECT * FROM devotional_content ORDER BY day DESC,created DESC LIMIT 150').all()
       const defaults=initial.filter(item=>!content.some(saved=>saved.id===item.id))
-      send(res,{...topics,deities,offerings,sections,content:[...content,...defaults],today:today()})
+      send(res,{...publicTopics,deities,offerings,sections,content:[...content,...defaults],today:today()})
       return true
     }
     if (!['/api/mandir','/api/community','/api/devotional/content'].includes(path) && !path.startsWith('/api/community/')) return false

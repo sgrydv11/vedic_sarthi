@@ -172,6 +172,28 @@ test('devotee, Pandit and operations complete a proxy pooja', async t => {
   const tourRequest=(await call('requests','GET',null,devotee.cookie)).requests.find(row=>row.id===tourId)
   assert.equal(tourRequest.details.package,'Ujjain Darshan')
   assert.equal(tourRequest.details.total,null)
+  await call('admin/users','GET',null,devotee.cookie,403)
+  await call('admin/library','POST',{title:'Denied'},pandit.cookie,403)
+  const catalogEntries=[
+    ['pandits',{name:'QA Pandit',topics:'Rituals',intro:'Test introduction'}],
+    ['poojas',{name:'QA Pooja',category:'Test',place:'Ujjain',description:'Test pooja',fee:'123'}],
+    ['tours',{name:'QA Tour',place:'Ujjain',description:'Test tour',duration:'1 day',tourCategory:'Pilgrimage',itinerary:'Morning | Temple visit',highlights:'Temple'}],
+    ['temples',{name:'QA Temple',city:'Ujjain',state:'Madhya Pradesh',deity:'Shiva',description:'Test temple',practices:'Darshan'}],
+    ['library',{title:'QA Reading',category:'aarti',summary:'Test reading',verses:'First stanza'}]
+  ]
+  for(const [section,fields] of catalogEntries){
+    const {id:entryId}=await call('admin/'+section,'POST',fields,operations.cookie,201)
+    const key=section==='library'?'title':'name'
+    await call('admin/'+section,'PATCH',{...fields,id:entryId,[key]:'Edited '+fields[key]},operations.cookie)
+    const collection=section==='temples'?(await call('devotional')).temples:(await call('catalog'))[section==='library'?'prayers':section==='pandits'?'pandits':'rituals']
+    assert.equal(collection.find(row=>row.id===entryId)[key],'Edited '+fields[key])
+  }
+  await call('events/'+event.id,'PATCH',{title:'Updated QA Event',description:'Edited itinerary',day:date},operations.cookie)
+  assert.equal((await call('events','GET',null,operations.cookie)).events.find(row=>row.id===event.id).title,'Updated QA Event')
+  const managedUser=await call('admin/users','POST',{name:'QA User',email:'managed@example.test',password:'test-managed-password',role:'devotee'},operations.cookie,201)
+  await call('admin/users','PATCH',{id:managedUser.id,name:'Edited QA User'},operations.cookie)
+  const accounts=await call('admin/users?q=managed%40example.test','GET',null,operations.cookie)
+  assert.deepEqual(accounts.users,[{id:managedUser.id,name:'Edited QA User',email:'managed@example.test',role:'devotee'}])
   await call('logout','POST',null,devotee.cookie)
   await call('requests','GET',null,devotee.cookie,401)
 })

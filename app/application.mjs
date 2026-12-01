@@ -1,3 +1,4 @@
+import { managedCatalog, staffCatalogFields, staffContent } from './admin.mjs'
 import { devotionalApi, topics } from './devotional.mjs'
 import { retailApi } from './retail.mjs'
 import { solarCities, solarTimes } from './solar.mjs'
@@ -80,7 +81,7 @@ function href(data, key, required = true) {
 }
 const view = ({id,name,email,role}) => ({id,name,email,role})
 const requestView = row => ({...row, details:JSON.parse(row.details),history:JSON.parse(row.history)})
-function booking(catalog, kind, input) {
+function booking(catalog, kind, input, topics) {
   const name = field(input,'name',100,true)
   let participation
   if (['pooja','chadhava'].includes(kind)) {
@@ -195,7 +196,7 @@ async function transition(db, row, input, user) {
   return next
 }
 
-export function createApplication({db,catalog,staffCode={},google,verifyLegacy,secure=false,passwordRounds=600000,authThrottle}) {
+export function createApplication({db,catalog:baseCatalog,staffCode={},google,verifyLegacy,secure=false,passwordRounds=600000,authThrottle}) {
   const secureCookie=secure?'; Secure':''
   async function setSession(res, user) {
     const token = random(32)
@@ -252,6 +253,52 @@ export function createApplication({db,catalog,staffCode={},google,verifyLegacy,s
         if (!inserted.changes) fail(409,'This email already has an account.')
         return await establish(res,account)
       }
+      const needsCatalog=/^\/api\/(catalog|admin|events|devotional|requests)(\/|$)/.test(path)
+      const {catalog,topics:activeTopics}=needsCatalog?await managedCatalog(db,baseCatalog,topics):{catalog:baseCatalog,topics}
+      if(path==='/api/catalog'&&method==='GET')return send(res,catalog)
+      if(path.startsWith('/api/admin/')){
+        if(user?.role!=='admin')fail(403,'Operations access is required.')
+        const section=path.split('/').at(-1)
+        if(section==='users'){
+          if(method==='GET'){
+            const search=(url.searchParams.get('q')||'').trim().toLowerCase().slice(0,180)
+            const offset=Math.max(0,Math.min(Number(url.searchParams.get('offset'))||0,100000))
+            const users=await db.prepare('SELECT id,name,email,role FROM users WHERE instr(lower(name),?)>0 OR instr(lower(email),?)>0 ORDER BY email,id LIMIT 51 OFFSET ?').all(search,search,Math.trunc(offset))
+            return send(res,{users:users.slice(0,50),more:users.length>50})
+          }
+          if(method==='POST'||method==='PATCH'){
+            const input=await read(req)
+            const name=field(input,'name',100,true)
+            if(method==='PATCH'){
+              const id=field(input,'id',80,true)
+              const changed=await db.prepare('UPDATE users SET name=? WHERE id=?').run(name,id)
+              if(!changed.changes)fail(404,'User not found.')
+              return send(res,{id})
+            }
+            const email=field(input,'email',180,true).toLowerCase()
+            const password=field(input,'password',128,true)
+            const role=field(input,'role',20,true)
+            if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||!['devotee','pandit'].includes(role))fail(400,'Enter a valid email, at least 12 password characters, and a supported role.')
+            const id=randomUUID()
+            const inserted=await db.prepare('INSERT INTO users VALUES (?,?,?,?,?) ON CONFLICT(email) DO NOTHING').run(id,name,email,await hash(password,passwordRounds),role)
+            if(!inserted.changes)fail(409,'This email already has an account.')
+            return send(res,{id},201)
+          }
+          fail(405,'Method not allowed.')
+        }
+        if(!Object.hasOwn(staffCatalogFields,section))fail(404,'Unknown management section.')
+        const rows={pandits:catalog.pandits,poojas:catalog.rituals.filter(x=>!x.tour&&!x.stayPackage),tours:catalog.rituals.filter(x=>x.tour),stays:catalog.rituals.filter(x=>x.stayPackage),temples:activeTopics.temples,library:catalog.prayers}[section]
+        if(method==='GET')return send(res,{fields:staffCatalogFields[section],rows})
+        if(!['POST','PATCH'].includes(method))fail(405,'Method not allowed.')
+        const input=await read(req)
+        const id=method==='PATCH'?field(input,'id',100,true):'managed-'+randomUUID()
+        const old=rows.find(x=>x.id===id)
+        if(method==='PATCH'&&!old)fail(404,'Entry not found.')
+        const item=staffContent(section,input,old,id,field,fail)
+        await db.prepare('INSERT INTO managed_catalog VALUES (?,?,?,?,?) ON CONFLICT(section,id) DO UPDATE SET payload=excluded.payload,updated_by=excluded.updated_by,updated_at=excluded.updated_at')
+          .run(section,id,JSON.stringify(item),user.id,new Date().toISOString())
+        return send(res,{id},method==='POST'?201:200)
+      }
       if (path==='/api/events' && method==='GET') {
         const events=user?.role==='admin'?await db.prepare('SELECT * FROM ritual_events ORDER BY day LIMIT 200').all():
           await db.prepare('SELECT * FROM ritual_events WHERE active=1 AND day>=? ORDER BY day LIMIT 100').all(today())
@@ -262,7 +309,7 @@ export function createApplication({db,catalog,staffCode={},google,verifyLegacy,s
         const values=await read(req)
         const {kind,service,temple}=values
         const options=kind==='pooja'?catalog.rituals:kind==='chadhava'?topics.chadhava:[]
-        if (!options.some(item=>item.id===service)||!topics.temples.some(item=>item.id===temple)) fail(400,'Choose a supported ritual and temple.')
+        if (!options.some(item=>item.id===service)||!activeTopics.temples.some(item=>item.id===temple)) fail(400,'Choose a supported ritual and temple.')
         const id=randomUUID()
         await db.prepare('INSERT INTO ritual_events(id,kind,service,temple,day,title,description) VALUES (?,?,?,?,?,?,?)')
           .run(id,kind,service,temple,date(values,'day',true),field(values,'title',100,true),field(values,'description',900,true))
@@ -270,7 +317,15 @@ export function createApplication({db,catalog,staffCode={},google,verifyLegacy,s
       }
       if (path.startsWith('/api/events/') && method==='PATCH') {
         if (user?.role!=='admin') fail(403,'Operations access is required.')
-        const {active}=await read(req)
+        const input=await read(req)
+        const {active}=input
+        if(Object.hasOwn(input,'title')){
+          const id=path.split('/').at(-1)
+          const changed=await db.prepare('UPDATE ritual_events SET title=?,description=?,day=? WHERE id=?')
+            .run(field(input,'title',100,true),field(input,'description',900,true),date(input,'day',true),id)
+          if(!changed.changes)fail(404,'Event not found.')
+          return send(res,{id})
+        }
         if (typeof active!=='boolean') fail(400,'Choose whether the event is active.')
         const result=await db.prepare('UPDATE ritual_events SET active=? WHERE id=?').run(active?1:0,path.split('/').at(-1))
         if (!result.changes) fail(404,'Event not found.')
@@ -283,7 +338,7 @@ export function createApplication({db,catalog,staffCode={},google,verifyLegacy,s
         return send(res,{...solarTimes(city,day),cities:Object.keys(solarCities)})
       }
       if (await retail(req,res,path,user)) return
-      if (await devotional(req,res,path,user)) return
+      if (await devotional(req,res,path,user,activeTopics)) return
       if (!user) fail(401,'Sign in to continue.')
       if (path === '/api/requests' && method === 'GET') {
         const query = 'SELECT * FROM requests '
@@ -315,11 +370,11 @@ export function createApplication({db,catalog,staffCode={},google,verifyLegacy,s
           input.date=event.day
           input.temple=event.temple
         }
-        const [title,details] = booking(catalog,kind,input)
+        const [title,details] = booking(catalog,kind,input,activeTopics)
         if (event) {
           details.event=event.title
           details.date=event.day
-          details.temple=topics.temples.find(item=>item.id===event.temple).name
+          details.temple=activeTopics.temples.find(item=>item.id===event.temple).name
         }
         const created = new Date().toISOString()
         const history = [{status:'Requested',date:created}]

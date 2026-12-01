@@ -97,16 +97,14 @@ function auth(mode='login', continuation) {
     })
 }
 const ritualSummary = item => '<article class="ritual card"><div class="ritual-art '+(['shiva','mangal','river'][catalog.rituals.indexOf(item)%3])+'"><span class="tag">'+escape(item.category)+'</span><span class="ritual-glyph" aria-hidden="true">'+icon(['diya','sun','stars'][catalog.rituals.indexOf(item)%3])+'</span></div><div class="ritual-body"><h3>'+escape(item.name)+'</h3><p class="location">'+icon('pin')+escape(item.place)+'</p>'+(item.description?'<p>'+escape(item.description)+'</p>':'')+'<div class="ritual-action"><span>'+(item.fee===null?'Quote on request':money(item.fee))+'</span>'+link('View pooja','poojas/'+item.id,'secondary')+'</div></div></article>'
-const pandits = [
-  {name:'Pandit Arvind Shastri',photo:'pandit-arvind',topics:'Vedic pooja · Sankalp',
-    intro:'Explore how to prepare a Sankalp and what to gather before requesting a pooja.'},
-  {name:'Pandit Madhav Acharya',photo:'pandit-madhav',topics:'Karmkand · Family ceremonies',
-    intro:'Explore traditional ceremony preparations and customs to discuss with your family and priest.'}
-]
 function panditProfiles() {
-  return '<section class="section pandit-section" aria-labelledby="pandit-heading"><h2 id="pandit-heading">Pandit Ji profiles</h2><p>Fictional profiles with AI-generated portraits.</p><div class="pandit-grid">'+
-    pandits.map(pandit => '<article class="card pandit-card"><div class="pandit-portrait '+pandit.photo+'"><img src="/'+pandit.photo+'.jpg" alt="AI-generated portrait of '+pandit.name+'"></div>'+
-      '<div><h3>'+pandit.name+'</h3><p class="eyebrow">'+pandit.topics+'</p><p>'+pandit.intro+'</p></div></article>').join('')+'</div></section>'
+  const pandits=catalog.pandits||[]
+  if(!pandits.length)return ''
+  return '<section class="section pandit-section" aria-labelledby="pandit-heading"><h2 id="pandit-heading">Pandit Ji profiles</h2><div class="pandit-grid">'+
+    pandits.map(pandit=>'<article class="card pandit-card">'+
+      (pandit.photo?'<div class="pandit-portrait"><img src="/'+escape(pandit.photo)+'.jpg" alt="'+escape(pandit.name)+'"></div>':'<span class="feature-icon" aria-hidden="true">'+icon('diya')+'</span>')+
+      '<div><h3>'+escape(pandit.name)+'</h3><p class="eyebrow">'+escape(pandit.topics)+'</p><p>'+escape(pandit.intro)+'</p>'+
+      (pandit.fictional?'<small>Fictional profile with AI-generated portrait.</small>':'')+'</div></article>').join('')+'</div></section>'
 }
 function tourImage(tour) {
   return tour.image?'<img class="tour-image" src="/'+escape(tour.image.path)+'" alt="'+escape(tour.image.alt)+'" width="735" height="490" loading="lazy">':''
@@ -1090,6 +1088,84 @@ function productDetail(item) {
   if (action) action.onclick=()=>user?.role==='admin'?productForm(item):user?quantityForm(item):auth('login',()=>quantityForm(item))
 }
 
+const adminTabs=[['pandits','Pandits'],['poojas','Poojas'],['events','Events'],['tours','Tour packages'],['stays','Stay packages'],['temples','Temples'],['library','Library'],['users','Users']]
+function adminFieldValue(row,key){
+  if(row.stayPackage&&Object.hasOwn(row.stayPackage,key))return row.stayPackage[key]
+  if(key==='duration')return row.tour?.duration
+  if(key==='tourCategory')return row.tour?.category
+  if(key==='itinerary')return row.tour?.itinerary.map(part=>part.title+' | '+part.description).join('\n')
+  if(key==='highlights')return row.tour?.highlights.join('\n')
+  if(Array.isArray(row[key]))return row[key].join(key==='verses'?'\n\n':'\n')
+  return row[key]
+}
+async function adminPage(version,section='pandits'){
+  if(user?.role!=='admin'){
+    main.innerHTML=heading('OPERATIONS','Admin panel','Sign in with an operations account to continue.')
+    if(!user)main.insertAdjacentHTML('beforeend',button('Sign in','data-auth'))
+    return
+  }
+  if(!adminTabs.some(([id])=>id===section))return missingPage('admin','Admin panel')
+  const label=adminTabs.find(([id])=>id===section)[1]
+  main.innerHTML=heading('OPERATIONS','Admin panel','Manage the public catalog and user accounts.')+
+    '<nav class="tabs" aria-label="Admin sections">'+adminTabs.map(([id,name])=>link(name,'admin/'+id,id===section?'selected':'')).join('')+'</nav>'+
+    '<p>'+link('Requests dashboard','requests','secondary')+' '+link('Manage store','store','secondary')+' '+link('Manage devotional posts','devotional','secondary')+'</p>'+
+    '<section id="admin-content" class="card info"><p role="status">Loading '+escape(label)+'…</p></section>'
+  const target=$('#admin-content')
+  const events=section==='events', users=section==='users'
+  const endpoint=events?'events':'admin/'+section
+  const eventFields=[['title','Title'],['description','Description','textarea'],['day','Event date','date']]
+  let search='',offset=0
+  const show=async()=>{
+    try {
+      const data=await api(endpoint+(users?'?'+new URLSearchParams({q:search,offset}):''))
+      if(version!==renderNumber||!target.isConnected)return
+      const rows=events?data.events:users?data.users:data.rows
+      const fields=events?eventFields:users?[['name','Name']]:data.fields
+      target.innerHTML='<div class="section-top"><h2>'+escape(label)+'</h2>'+button('Add entry','id="admin-add"')+'</div>'+
+        (users?'<form id="admin-search">'+input('q','Search users',{required:false,value:search})+button('Search','type="submit"','secondary')+'</form>':
+          '<label>Filter entries<input id="admin-filter" type="search"></label>')+
+        '<div id="admin-rows"></div>'+
+        (users?'<div class="actions">'+(offset?button('Previous 50','id="admin-prev"','secondary'):'')+
+          (data.more?button('Next 50','id="admin-next"','secondary'):'')+'</div>':'')
+      const draw=(query='')=>{
+        $('#admin-rows').innerHTML=rows.map((row,i)=>({row,i})).filter(({row})=>[row.name,row.title,row.id].some(value=>String(value||'').toLowerCase().includes(query))).map(({row,i})=>
+          '<article class="festival-entry"><h3>'+escape(row.name||row.title)+'</h3><p>'+
+          escape(users?row.email+' · '+row.role:events?row.day+' · '+(row.active?'Published':'Unpublished'):row.id)+'</p>'+
+          button('Edit','data-admin-edit="'+i+'"','secondary')+
+          (events?button(row.active?'Unpublish':'Publish','data-admin-active="'+i+'"','secondary'):'')+'</article>').join('')||'<p>No matching entries.</p>'
+        for(const control of target.querySelectorAll('[data-admin-edit]'))control.onclick=()=>edit(rows[Number(control.dataset.adminEdit)])
+        for(const control of target.querySelectorAll('[data-admin-active]'))control.onclick=async()=>{
+          const row=rows[Number(control.dataset.adminActive)]
+          try{await api('events/'+row.id,'PATCH',{active:!row.active});await show()}catch(error){inform(error.message)}
+        }
+      }
+      const edit=row=>{
+        if(events&&!row)return publishEvent()
+        const specs=users&&!row?[...fields,['email','Email','email'],['password','Initial password','password'],['role','Role','devotee,pandit']]:fields
+        const body=specs.map(([key,title,type])=>{
+          const value=adminFieldValue(row||{},key)??''
+          if(type==='textarea')return '<label>'+escape(title)+'<textarea name="'+key+'" rows="5">'+escape(value)+'</textarea></label>'
+          if(type?.includes(','))return '<label>'+escape(title)+'<select name="'+key+'">'+type.split(',').map(option=>
+            '<option '+(value===option?'selected':'')+'>'+escape(option)+'</option>').join('')+'</select></label>'
+          return input(key,title,{value,type,required:!['fee','hindi'].includes(key)})
+        }).join('')
+        open((row?'Edit ':'Add ')+label.toLowerCase(),formBody(body,'Save'),()=>submitForm(
+          async values=>{
+            await api(events?'events/'+row.id:endpoint,row?'PATCH':'POST',{...values,id:row?.id})
+            if(!users&&!events)catalog=await api('catalog')
+          },()=>{dialog.close();inform('Saved.');show()}))
+      }
+      $('#admin-add').onclick=()=>edit()
+      if(users){
+        $('#admin-search').onsubmit=event=>{event.preventDefault();search=event.currentTarget.elements.q.value;offset=0;show()}
+        if($('#admin-prev'))$('#admin-prev').onclick=()=>{offset-=50;show()}
+        if($('#admin-next'))$('#admin-next').onclick=()=>{offset+=50;show()}
+      }else $('#admin-filter').oninput=event=>draw(event.target.value.toLowerCase().trim())
+      draw()
+    }catch(error){if(target.isConnected)target.textContent=error.message}
+  }
+  await show()
+}
 function render() {
   const version=++renderNumber
   let [page,subpage,step,extra]=(location.hash.slice(1)||'home').split('/')
@@ -1104,7 +1180,7 @@ function render() {
     history.replaceState(history.state,'','#panchang')
   }
   if (extra&&!(page==='library'&&subpage==='scriptures')) return missingPage('home','Home')
-  const items=user&&user.role!=='devotee'?[...nav,['requests','Dashboard']]:nav
+  const items=user?.role==='admin'?[...nav,['requests','Dashboard'],['admin','Admin']]:user?.role==='pandit'?[...nav,['requests','Dashboard']]:nav
   $('#nav').innerHTML=items.map(([path,label])=>'<a href="#'+path+'" '+(page===path?'aria-current="page"':'')+'>'+label+'</a>').join('')
   $('#account').textContent=user?'Account':'Sign in'
   if (!page||page==='home') home()
@@ -1114,6 +1190,7 @@ function render() {
   else if (page==='library') library(subpage,step,extra)
   else if (page==='jaap') jaap()
   else if (page==='requests') requests(version,subpage)
+  else if (page==='admin') adminPage(version,subpage)
   else if (page==='support') support()
   else if (page==='events') ritualEvents(version,subpage,step)
   else if (['store','cart','orders'].includes(page)) shop(page,version,subpage)
@@ -1139,7 +1216,7 @@ main.addEventListener('click',event=>{
 $('#account').onclick = account
 addEventListener('hashchange',()=>{ if (dialog.open) dialog.close(); render(); window.scrollTo(0,0) })
 try {
-  const [data,session]=await Promise.all([fetch('/catalog.json').then(response=>response.json()),api('session')])
+  const [data,session]=await Promise.all([api('catalog').catch(()=>fetch('/catalog.json').then(response=>response.json())),api('session')])
   catalog=data
   user=session.user
   googleSignIn=session.googleSignIn
