@@ -302,7 +302,7 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
       const catalogRows=section=>({
         pandits:()=>catalog.pandits,poojas:()=>catalog.rituals.filter(x=>!x.tour&&!x.stayPackage),
         tours:()=>catalog.rituals.filter(x=>x.tour),stays:()=>catalog.rituals.filter(x=>x.stayPackage),
-        temples:()=>activeTopics.temples,library:()=>catalog.prayers,blogs:()=>blogs,site:()=>catalog.sitePhotos
+        temples:()=>activeTopics.temples,library:()=>catalog.prayers,videos:()=>catalog.videos||[],blogs:()=>blogs,site:()=>catalog.sitePhotos
       })[section]()
       if(photoRoute){
         const [,section,id]=photoRoute

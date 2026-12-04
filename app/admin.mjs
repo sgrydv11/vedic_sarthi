@@ -11,6 +11,7 @@ export const staffCatalogFields={
   stays:[['name','Name'],['place','Destinations'],['description','Description','textarea'],['tier','Tier'],['room','Room type'],['service','Pooja and transport']],
   temples:[['name','Name'],['city','City'],['state','State'],['deity','Deity'],['description','Description','textarea'],['practices','Traditions (one per line)','textarea'],['rituals','Pooja IDs (one per line)','textarea']],
   library:[['title','Title'],['hindi','Hindi title'],['category','Category','mantra,aarti,chalisa'],['summary','Description','textarea'],['verses','Verses (separate stanzas with a blank line)','textarea']],
+  videos:[['title','Title'],['url','Video URL','url'],['kind','Type','youtube,vimeo,hls,file'],['description','Description','textarea']],
   blogs:[['title','Title'],['category','Category',Object.entries(blogCategories)],['credit','Author, reviewer or publication'],['body','Article or review','textarea'],['source','Source link (optional)','url'],['status','Visibility',[['draft','Draft'],['published','Published']]]]
 }
 export async function managedCatalog(db,base,baseTopics){
@@ -26,7 +27,7 @@ export async function managedCatalog(db,base,baseTopics){
     return [...index.values()].map(item=>withPhoto(section,item))
   }
   const rituals=items('poojas',items('tours',items('stays',base.rituals)))
-  return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers),sitePhotos:items('site',sitePhotoEntries)},
+  return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers),videos:items('videos',base.videos||[]),sitePhotos:items('site',sitePhotoEntries)},
     topics:{...baseTopics,temples:items('temples',baseTopics.temples)},withPhoto,
     blogs:items('blogs',[]).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))}
 }
@@ -45,6 +46,14 @@ export function staffContent(section,input,old,id,field,fail){
       if(link?.protocol!=='https:'||link.username||link.password)fail(400,'Enter an HTTPS source link.')
     }
     return {...record,title:value('title'),category,status,source,credit:value('credit'),body:value('body',9000),updatedAt:new Date().toISOString()}
+  }
+  if(section==='videos'){
+    const kind=value('kind'),url=value('url',1800)
+    if(!['youtube','vimeo','hls','file'].includes(kind))fail(400,'Choose a valid video type.')
+    let link
+    try{link=new URL(url)}catch{}
+    if(link?.protocol!=='https:'||link.username||link.password)fail(400,'Enter an HTTPS video URL.')
+    return {...record,title:value('title'),url,kind,description:value('description',2000,false)}
   }
   if(section==='library'){
     const category=value('category')
