@@ -100,6 +100,15 @@ function dashaTimeline(kundli,hindi) {
           [name(period),format.format(Math.max(+birth,+period.startTime)),format.format(Math.min(+limit,+period.endTime))]))+
         '</details>').join('')+'</details>').join('')
 }
+function futureOutlook(kundli){
+  const lagna=kundli.ascendant?.rashiName||'your ascendant sign'
+  const moon=kundli.planets?.Moon?.rashiName||'your Moon sign'
+  const now=new Date()
+  const period=kundli.dasha?.mahadashas?.find(item=>item.startTime<=now&&item.endTime>now)
+  const planet=period?.planet||'the current planetary period'
+  const themes={Sun:'leadership, visibility and responsibility',Moon:'emotional balance, family and home decisions',Mars:'initiative, courage and disciplined action',Mercury:'learning, communication and commercial decisions',Jupiter:'education, guidance and steady expansion',Venus:'relationships, creativity and comforts',Saturn:'patience, structure and long-term work',Rahu:'new environments, ambition and careful decision-making',Ketu:'simplification, reflection and spiritual focus'}
+  return '<section class="card info section" aria-labelledby="outlook-heading"><h3 id="outlook-heading">Future outlook</h3><p>Based on traditional Vedic astrology, this chart has '+esc(lagna)+' Lagna and Moon in '+esc(moon)+'. The current Vimshottari period is '+esc(planet)+', which is traditionally associated with '+esc(themes[planet]||'reviewing priorities and making measured choices')+'. The next phase is best used for consistent effort, clear communication and thoughtful decisions rather than treating any prediction as fixed.</p><small>Astrology is a cultural and spiritual guidance tool, not a guarantee of future events or professional financial, medical or legal advice.</small></section>'
+}
 function birthFields(prefix,name) {
   return '<fieldset><legend>'+name+'</legend><div class="panchang-controls">'+
     '<label>Date of birth<input name="'+prefix+'Date" type="date" min="1906-01-01" required></label>'+
@@ -216,7 +225,7 @@ export function mountJyotish(root,mode) {
           '<section class="card info section"><h3>Transit details</h3>'+fold('Sade Sati and other transits',transit.specialTransits)+'</section>'
       }else{
         const moon=getChandraKundli(first),sun=getSuryaKundli(first)
-        result.innerHTML='<label>Chart language<select name="chartLanguage"><option value="en">English</option><option value="hi" lang="hi">हिन्दी</option></select></label>'+
+        result.innerHTML=futureOutlook(first)+'<label>Chart language<select name="chartLanguage"><option value="en">English</option><option value="hi" lang="hi">हिन्दी</option></select></label>'+ 
           '<label class="tick"><input type="checkbox" name="showHouses" checked> Show house numbers</label>'+
           '<div data-chart="birth"></div>'+
           '<details class="festival-entry"><summary data-chart-label="moon">Chandra Kundli</summary><div data-chart="moon"></div></details>'+
