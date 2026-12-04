@@ -280,6 +280,28 @@ h1,h2,h3,p,.primary,.secondary,.hero-link,summary,.tabs a,.breadcrumbs li{overfl
 
 .tour-highlights{margin:0 0 1rem;padding-inline-start:1.25rem;line-height:1.45;color:var(--muted)}
 .tour-highlights li+li{margin-top:.32rem}
+.video-section{scroll-margin-top:1rem}
+.video-carousel-controls{display:flex;gap:8px}
+.video-carousel-controls button{width:42px;height:42px;padding:0;font-size:1.5rem;line-height:1}
+.video-loader{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.video-url{min-width:0}
+.video-help{font-size:.86rem;margin:.45rem 0 .8rem}
+.video-stage{position:relative;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;background:#20121c;color:#f8e8d3;padding:0}
+.video-stage video,.video-stage iframe{display:block;width:100%;height:100%;border:0;object-fit:contain;background:#20121c}
+.video-empty{display:grid;place-items:center;gap:8px;text-align:center;padding:20px;color:#f8e8d3}
+.video-empty svg{width:42px;height:42px;color:var(--gold)}
+.video-empty p{margin:0;color:inherit}
+.video-error{min-height:1.3em;color:#9d243d;margin:.5rem 0 0}
+.video-error:empty{display:none}
+.video-carousel{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 2px 4px}
+.video-card{display:flex;align-items:center;gap:10px;flex:0 0 min(230px,72vw);padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--paper);color:var(--deep);text-align:left;scroll-snap-align:start}
+.video-card:hover,.video-card.selected{border-color:#b66f55;background:#fff7ed}
+.video-card-icon{display:grid;place-items:center;flex:none;width:35px;height:35px;border-radius:9px;background:#f4e6e8;color:var(--wine)}
+.video-card-icon svg{width:19px;height:19px}
+.video-card strong,.video-card small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.video-card small{color:var(--muted);font-size:.72rem;margin-top:2px}
+.video-empty-list{margin:0;color:var(--muted);font-size:.9rem}
+@media(max-width:520px){.video-loader{grid-template-columns:1fr}.video-loader button{width:100%}.video-card{flex-basis:78vw}}
 
 #help-agent{position:fixed;inset-inline-end:max(16px,env(safe-area-inset-right));inset-block-end:max(16px,env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 15px;border:1px solid #74314d;border-radius:30px;color:white;background:var(--wine);font-weight:650;box-shadow:0 4px 15px #33162933}
 #help-agent:hover{background:#74314d}

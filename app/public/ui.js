@@ -37,6 +37,8 @@ const paths = {
  home:'M3 11l9-8 9 8 M5 10v11h14V10 M10 21v-6h4v6',
  luggage:'M5 7h14v13H5Z M9 7V4h6v3 M9 10v7 M15 10v7',
  people:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+ play:'M8 5v14l11-7Z',
+ video:'M4 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z M18 10l4-2v8l-4-2',
  check:'m4 12 5 5L20 6',
  sun:'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M19 5l-1 1 M6 18l-1 1'
 }
@@ -207,6 +209,29 @@ function homeTours() {
     link('View all packages','poojas/packages','secondary')+'</div>'+
     '<div class="tour-carousel" id="home-tours" tabindex="0" aria-label="Tour packages carousel">'+tourCards(true)+'</div></section>'
 }
+function videoPlayerSection() {
+  return '<section class="section video-section" aria-labelledby="video-heading"><div class="tour-heading-row"><div><p class="eyebrow">DARSHAN AND GUIDES</p><h2 id="video-heading">Watch a video</h2></div><div class="video-carousel-controls"><button class="secondary" type="button" id="video-prev" aria-label="Previous video">‹</button><button class="secondary" type="button" id="video-next" aria-label="Next video">›</button></div></div>'+
+    '<form class="video-loader" id="video-loader"><label class="video-url"><span>Video URL</span><input name="url" type="url" required placeholder="YouTube, Vimeo, MP4, WebM, OGG or M3U8" autocomplete="url"></label><button class="primary" type="submit">Play</button></form>'+
+    '<p class="video-help">Paste a public video link. YouTube, Vimeo, direct video files, and HLS live streams are supported.</p>'+
+    '<div class="video-stage card" id="video-stage"><div class="video-empty"><span class="feature-icon">'+icon('play')+'</span><p>Load a video to start watching.</p></div></div><p class="video-error" id="video-error" role="alert"></p>'+
+    '<div class="video-carousel" id="video-carousel" aria-label="Loaded videos"><p class="video-empty-list">Your loaded videos will appear here.</p></div></section>'
+}
+function setupVideoPlayer() {
+  const form=$('#video-loader'), stage=$('#video-stage'), error=$('#video-error'), track=$('#video-carousel')
+  if(!form||!stage||!track)return
+  const items=[]
+  let active=-1, hls, scriptPromise
+  const setError=message=>{error.textContent=message;error.hidden=!message}
+  const youtubeId=url=>{try{const parsed=new URL(url),host=parsed.hostname.replace(/^www\./,'');if(host==='youtu.be')return parsed.pathname.slice(1).split('/')[0];if(host==='youtube.com'||host==='m.youtube.com')return parsed.searchParams.get('v')||parsed.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1]}catch{}return null}
+  const vimeoId=url=>{try{const match=new URL(url).pathname.match(/\/video\/(\d+)|\/(\d{6,12})(?:$|\/)/);return match?(match[1]||match[2]):null}catch{return null}}
+  const classify=url=>{const youtube=youtubeId(url);if(youtube)return {kind:'youtube',id:youtube};const vimeo=/^https?:\/\/(?:www\.)?vimeo\.com\//i.test(url)?vimeoId(url):null;if(vimeo)return {kind:'vimeo',id:vimeo};try{const pathname=new URL(url).pathname.toLowerCase();if(pathname.endsWith('.m3u8'))return {kind:'hls'};if(/\.(mp4|webm|ogg)$/.test(pathname))return {kind:'file'};if(/\.(mp4|webm|ogg)(?:$|\?)/.test(url.toLowerCase()))return {kind:'file'}}catch{}return null}
+  const loadHlsScript=()=>{if(window.Hls)return Promise.resolve();if(scriptPromise)return scriptPromise;scriptPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('The live stream player could not load.'));document.head.append(script)});return scriptPromise}
+  const card=({url,title,kind},index)=>'<button type="button" class="video-card '+(index===active?'selected':'')+'" data-video-index="'+index+'"><span class="video-card-icon">'+icon(kind==='youtube'||kind==='vimeo'?'play':'video')+'</span><span><strong>'+escape(title)+'</strong><small>'+escape(kind.toUpperCase())+'</small></span></button>'
+  const drawCards=()=>{track.innerHTML=items.length?items.map(card).join(''):'<p class="video-empty-list">Your loaded videos will appear here.</p>';for(const button of track.querySelectorAll('[data-video-index]'))button.onclick=()=>play(Number(button.dataset.videoIndex))}
+  const play=async index=>{const item=items[index];if(!item)return;active=index;setError('');drawCards();if(hls){hls.destroy();hls=null}stage.innerHTML='';const type=classify(item.url);try{if(type.kind==='youtube'||type.kind==='vimeo'){const iframe=document.createElement('iframe');iframe.title=item.title;iframe.allow='autoplay; fullscreen; picture-in-picture';iframe.allowFullscreen=true;iframe.src=type.kind==='youtube'?'https://www.youtube.com/embed/'+encodeURIComponent(type.id)+'?autoplay=1&mute=1&rel=0':'https://player.vimeo.com/video/'+encodeURIComponent(type.id)+'?autoplay=1&muted=1';stage.append(iframe);return}const video=document.createElement('video');video.controls=true;video.autoplay=true;video.muted=true;video.playsInline=true;video.onerror=()=>setError('This video could not be played. Check that the link is public and valid.');stage.append(video);if(type.kind==='hls'){await loadHlsScript();if(window.Hls&&window.Hls.isSupported()){hls=new window.Hls();hls.on(window.Hls.Events.ERROR,(_event,data)=>{if(data.fatal)setError('The live stream failed to load. Try another stream link.')});hls.loadSource(item.url);hls.attachMedia(video)}else if(video.canPlayType('application/vnd.apple.mpegurl'))video.src=item.url;else throw new Error('HLS is not supported in this browser.')}else{video.src=item.url;await video.play().catch(()=>{})}}catch(problem){stage.innerHTML='<div class="video-empty">'+icon('video')+'<p>Unable to load this video.</p></div>';setError(problem.message||'This video link is unsupported.')}}
+  form.onsubmit=event=>{event.preventDefault();const url=form.elements.url.value.trim();const type=classify(url);if(!type){setError('Enter a valid YouTube, Vimeo, MP4, WebM, OGG, or M3U8 URL.');return}const title=type.kind==='youtube'?'YouTube video':type.kind==='vimeo'?'Vimeo video':type.kind==='hls'?'Live HLS stream':'Direct video';const existing=items.findIndex(item=>item.url===url);active=existing>=0?existing:items.push({url,title,kind:type.kind})-1;form.reset();play(active)}
+  $('#video-prev').onclick=()=>items.length&&play((active-1+items.length)%items.length);$('#video-next').onclick=()=>items.length&&play((active+1)%items.length)
+}
 function setupTourCarousel(track) {
   const originals=[...track.children]
   if(originals.length<2)return
@@ -250,9 +275,10 @@ function home() {
   main.innerHTML = '<div class="welcome"><p>'+icon('pin')+' Ujjain, Madhya Pradesh</p><span>'+new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeZone:'Asia/Kolkata'}).format(new Date())+'</span></div>'+
     '<section class="hero"><div class="hero-copy"><p class="eyebrow">POOJA ON YOUR BEHALF</p><h1>Bring the sacred<br>closer to home.</h1><p>Request a pooja in Ujjain, follow your Sankalp from anywhere, and receive a complimentary ritual video.</p><div class="actions">'+link('Explore poojas','poojas','primary gold')+link('Plan a visit','library/pilgrimage','hero-link')+'</div></div>'+heroImage+'</section>'+
     '<div class="benefits"><span>'+icon('check')+' Complimentary ritual video</span><span>'+icon('check')+' Free Prasad</span><span>'+icon('check')+' Delivery within India</span></div>'+
-    homeTours()+'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>'+
+    homeTours()+videoPlayerSection()+'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>'+
     '<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>'+panditProfiles()
   setupTourCarousel($('#home-tours'))
+  setupVideoPlayer()
 }
 function poojas() {
   const unique=values=>[...new Set(values)].sort((a,b)=>a.localeCompare(b))

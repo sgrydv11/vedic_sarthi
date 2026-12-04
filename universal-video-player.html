@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Universal Video Player</title>
+  <style>
+    :root{font-family:system-ui,sans-serif;color:#251c25;background:#faf7f2;--wine:#571e36;--line:#e5d9d6}
+    *{box-sizing:border-box}body{max-width:900px;margin:0 auto;padding:24px}h1{color:var(--wine);margin:0 0 18px}
+    form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}label{display:grid;gap:6px;font-weight:650}
+    input{width:100%;min-height:44px;border:1px solid #cdbdc1;border-radius:9px;padding:10px;font:inherit}button{min-height:44px;padding:9px 16px;border:0;border-radius:9px;background:var(--wine);color:white;font:inherit;font-weight:700;cursor:pointer}
+    .stage{margin-top:14px;aspect-ratio:16/9;background:#1d1219;border-radius:14px;overflow:hidden;display:grid;place-items:center;color:white}.stage video,.stage iframe{width:100%;height:100%;border:0;display:block;object-fit:contain}.empty{text-align:center;padding:20px}.error{min-height:1.4em;color:#a51f3c}.cards{display:flex;gap:10px;overflow:auto;padding-top:10px}.card{flex:0 0 210px;text-align:left;background:white;border:1px solid var(--line);color:var(--wine)}.card.active{outline:3px solid #c88762}.card small{display:block;color:#6d5b64;margin-top:3px}@media(max-width:560px){body{padding:15px}form{grid-template-columns:1fr}form button{width:100%}}
+  </style>
+</head>
+<body>
+  <h1>Universal Video Player</h1>
+  <!-- Paste a public URL and the loader chooses the correct playback method. -->
+  <form id="loader"><label>Video URL<input name="url" type="url" required placeholder="YouTube, Vimeo, MP4, WebM, OGG or M3U8"></label><button>Play</button></form>
+  <div id="stage" class="stage"><div class="empty">Paste a link to start watching.</div></div>
+  <p id="error" class="error" role="alert"></p><div id="cards" class="cards" aria-label="Loaded videos"></div>
+  <!-- HLS.js is loaded only when an M3U8 link is selected. -->
+  <script>
+    const form=document.querySelector('#loader'),stage=document.querySelector('#stage'),error=document.querySelector('#error'),cards=document.querySelector('#cards');let items=[],active=-1,hls,scriptPromise
+    const youtubeId=url=>{try{const u=new URL(url),host=u.hostname.replace(/^www\./,'');if(host==='youtu.be')return u.pathname.slice(1).split('/')[0];if(host==='youtube.com'||host==='m.youtube.com')return u.searchParams.get('v')||u.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1]}catch{}return null}
+    const vimeoId=url=>{try{const m=new URL(url).pathname.match(/\/video\/(\d+)|\/(\d{6,12})(?:$|\/)/);return m&&(m[1]||m[2])}catch{return null}}
+    const kind=url=>{if(youtubeId(url))return'youtube';if(/^https?:\/\/(?:www\.)?vimeo\.com\//i.test(url)&&vimeoId(url))return'vimeo';try{const p=new URL(url).pathname.toLowerCase();if(p.endsWith('.m3u8'))return'hls';if(/\.(mp4|webm|ogg)$/.test(p)||/\.(mp4|webm|ogg)(?:$|\?)/.test(url.toLowerCase()))return'file'}catch{}return null}
+    const hlsScript=()=>scriptPromise||(scriptPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';s.onload=resolve;s.onerror=()=>reject(Error('HLS.js could not load.'));document.head.append(s)}))
+    const showError=message=>{error.textContent=message}
+    const draw=()=>{cards.innerHTML=items.map((item,i)=>'<button class="card '+(i===active?'active':'')+'" data-i="'+i+'">'+item.title+'<small>'+item.type.toUpperCase()+'</small></button>').join('');cards.querySelectorAll('[data-i]').forEach(button=>button.onclick=()=>play(Number(button.dataset.i)))}
+    async function play(index){const item=items[index];if(!item)return;active=index;draw();showError('');if(hls){hls.destroy();hls=null}stage.innerHTML='';try{if(item.type==='youtube'||item.type==='vimeo'){const frame=document.createElement('iframe');frame.allow='autoplay; fullscreen; picture-in-picture';frame.allowFullscreen=true;frame.src=item.type==='youtube'?'https://www.youtube.com/embed/'+youtubeId(item.url)+'?autoplay=1&mute=1':'https://player.vimeo.com/video/'+vimeoId(item.url)+'?autoplay=1&muted=1';stage.append(frame);return}const video=document.createElement('video');video.controls=true;video.autoplay=true;video.muted=true;video.playsInline=true;video.onerror=()=>showError('This video could not be played. Check that the link is public and valid.');stage.append(video);if(item.type==='hls'){await hlsScript();if(window.Hls&&Hls.isSupported()){hls=new Hls();hls.on(Hls.Events.ERROR,(_,data)=>data.fatal&&showError('The live stream failed to load.'));hls.loadSource(item.url);hls.attachMedia(video)}else if(video.canPlayType('application/vnd.apple.mpegurl'))video.src=item.url;else throw Error('HLS is not supported in this browser.')}else{video.src=item.url;await video.play().catch(()=>{})}}catch(problem){stage.innerHTML='<div class="empty">Unable to load this video.</div>';showError(problem.message||'Unsupported video link.')}}
+    form.onsubmit=event=>{event.preventDefault();const url=form.elements.url.value.trim(),type=kind(url);if(!type){showError('Enter a valid YouTube, Vimeo, MP4, WebM, OGG, or M3U8 URL.');return}const found=items.findIndex(item=>item.url===url);active=found<0?items.push({url,type,title:type==='youtube'?'YouTube video':type==='vimeo'?'Vimeo video':type==='hls'?'Live HLS stream':'Direct video'})-1:found;form.reset();play(active)}
+  </script>
+</body>
+</html>
