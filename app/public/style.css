@@ -287,6 +287,7 @@ h1,h2,h3,p,.primary,.secondary,.hero-link,summary,.tabs a,.breadcrumbs li{overfl
 .video-url{min-width:0}
 .video-help{font-size:.86rem;margin:.45rem 0 .8rem}
 .video-stage{position:relative;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;background:#20121c;color:#f8e8d3;padding:0}
+.youtube-fallback{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border-radius:9px;background:rgba(31,15,27,.9);color:#fff;font-size:.82rem}.youtube-fallback a{color:#fff;background:#9b5a78;border-radius:7px;padding:6px 9px;white-space:nowrap}
 .video-stage video,.video-stage iframe{display:block;width:100%;height:100%;border:0;object-fit:contain;background:#20121c}
 .video-empty{display:grid;place-items:center;gap:8px;text-align:center;padding:20px;color:#f8e8d3}
 .video-empty svg{width:42px;height:42px;color:var(--gold)}

@@ -218,6 +218,7 @@ function videoPlayerSection() {
 }
 function setupVideoPlayer() {
   const youtubeEmbedFix=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes){if(node.tagName==='IFRAME'&&node.src.includes('youtube.com/embed/')){const url=new URL(node.src);url.searchParams.set('enablejsapi','1');url.searchParams.set('origin',location.origin);url.searchParams.set('widget_referrer',location.href);node.referrerPolicy='strict-origin-when-cross-origin';node.src=url.toString()}}});youtubeEmbedFix.observe(document.body,{childList:true,subtree:true});
+  const youtubeFallback=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes){if(node.tagName==='IFRAME'&&node.src.includes('youtube.com/embed/')&&!node.dataset.fallback){node.dataset.fallback='1';const id=node.src.split('/embed/')[1].split(/[?&]/)[0];const note=document.createElement('div');note.className='youtube-fallback';note.innerHTML='<span>YouTube may block some videos from embedded playback.</span><a href="https://www.youtube.com/watch?v='+encodeURIComponent(id)+'" target="_blank" rel="noopener noreferrer">Open on YouTube</a>';node.parentElement.append(note)}}});youtubeFallback.observe(document.body,{childList:true,subtree:true});
   const form=$('#video-loader'), stage=$('#video-stage'), error=$('#video-error'), track=$('#video-carousel')
   if(!form||!stage||!track)return
   const featured='https://www.youtube.com/watch?v=SIUvAEDg9ug'
