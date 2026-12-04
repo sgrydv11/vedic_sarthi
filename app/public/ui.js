@@ -217,6 +217,7 @@ function videoPlayerSection() {
     '<div class="video-carousel" id="video-carousel" aria-label="Loaded videos"><p class="video-empty-list">Your loaded videos will appear here.</p></div></section>'
 }
 function setupVideoPlayer() {
+  const youtubeEmbedFix=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes){if(node.tagName==='IFRAME'&&node.src.includes('youtube.com/embed/')){const url=new URL(node.src);url.searchParams.set('enablejsapi','1');url.searchParams.set('origin',location.origin);url.searchParams.set('widget_referrer',location.href);node.referrerPolicy='strict-origin-when-cross-origin';node.src=url.toString()}}});youtubeEmbedFix.observe(document.body,{childList:true,subtree:true});
   const form=$('#video-loader'), stage=$('#video-stage'), error=$('#video-error'), track=$('#video-carousel')
   if(!form||!stage||!track)return
   const items=[]
