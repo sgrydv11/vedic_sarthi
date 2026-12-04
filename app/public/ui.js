@@ -272,6 +272,7 @@ function setupTourCarousel(track) {
   },2000)
 }
 function home() {
+  const homeVisible=id=>catalog.homeSettings?.find(item=>item.id===id)?.visible!==false
   const hero=catalog.sitePhotos?.find(item=>item.id==='home-hero')
   const heroImage=hero?.managedPhoto===undefined?'<div class="hero-image" role="img" aria-label="Illustration of a sandstone temple at dawn"></div>':
     hero.managedPhoto?'<div class="hero-image managed-hero"><img src="'+escape(hero.managedPhoto)+'" alt=""></div>':''
@@ -279,8 +280,8 @@ function home() {
   main.innerHTML = '<div class="welcome"><p>'+icon('pin')+' Ujjain, Madhya Pradesh</p><span>'+new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeZone:'Asia/Kolkata'}).format(new Date())+'</span></div>'+
     '<section class="hero"><div class="hero-copy"><p class="eyebrow">POOJA ON YOUR BEHALF</p><h1>Bring the sacred<br>closer to home.</h1><p>Request a pooja in Ujjain, follow your Sankalp from anywhere, and receive a complimentary ritual video.</p><div class="actions">'+link('Explore poojas','poojas','primary gold')+link('Plan a visit','library/pilgrimage','hero-link')+'</div></div>'+heroImage+'</section>'+
     '<div class="benefits"><span>'+icon('check')+' Complimentary ritual video</span><span>'+icon('check')+' Free Prasad</span><span>'+icon('check')+' Delivery within India</span></div>'+
-    homeTours()+videoPlayerSection()+'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>'+
-    '<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>'+panditProfiles()
+    (homeVisible('tours')?homeTours():'')+(homeVisible('videos')?videoPlayerSection():'')+(homeVisible('quick-services')?'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.filter(([path])=>homeVisible(path.split('/')[0])).map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>':'')+
+    (homeVisible('poojas')?'<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>':'')+(homeVisible('pandits')?panditProfiles():'')
   setupTourCarousel($('#home-tours'))
   setupVideoPlayer()
 }
@@ -1260,6 +1261,7 @@ function productDetail(item) {
 }
 
 const adminTabs=[['pandits','Pandits'],['poojas','Poojas'],['events','Events'],['tours','Tour packages'],['stays','Stay packages'],['temples','Temples'],['library','Library'],['videos','Videos'],['blogs','Blogs'],['site','Site photos'],['users','Users']]
+adminTabs.splice(0,0,['home','Manage home'])
 async function photoData(file){
   if(!file?.size)throw new Error('Choose a photo to upload.')
   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPEG, PNG or WebP photo.')
@@ -1359,7 +1361,7 @@ async function adminPage(version,section='pandits'){
     '<p>'+link('Requests dashboard','requests','secondary')+' '+link('Manage store','store','secondary')+' '+link('Manage devotional posts','devotional','secondary')+'</p>'+
     '<section id="admin-content" class="card info"><p role="status">Loading '+escape(label)+'…</p></section>'
   const target=$('#admin-content')
-  const events=section==='events', users=section==='users', blogs=section==='blogs', site=section==='site'
+  const events=section==='events', users=section==='users', blogs=section==='blogs', site=section==='site', home=section==='home'
   const endpoint=events?'events':'admin/'+section
   const eventFields=[['title','Title'],['description','Description','textarea'],['day','Event date','date']]
   let search='',offset=0
@@ -1369,7 +1371,7 @@ async function adminPage(version,section='pandits'){
       if(version!==renderNumber||!target.isConnected)return
       const rows=events?data.events:users?data.users:data.rows
       const fields=events?eventFields:users?[['name','Name']]:data.fields
-      target.innerHTML='<div class="section-top"><h2>'+escape(label)+'</h2>'+(site?'':button('Add entry','id="admin-add"'))+'</div>'+
+      target.innerHTML='<div class="section-top"><h2>'+escape(label)+'</h2>'+(site||home?'':button('Add entry','id="admin-add"'))+'</div>'+ 
         (users?'<form id="admin-search">'+input('q','Search users',{required:false,value:search})+button('Search','type="submit"','secondary')+'</form>':
           '<label>Filter entries<input id="admin-filter" type="search"></label>')+
         '<div id="admin-rows"></div>'+
@@ -1378,7 +1380,7 @@ async function adminPage(version,section='pandits'){
       const draw=(query='')=>{
         $('#admin-rows').innerHTML=rows.map((row,i)=>({row,i})).filter(({row})=>[row.name,row.title,row.id].some(value=>String(value||'').toLowerCase().includes(query))).map(({row,i})=>
           '<article class="festival-entry"><h3>'+escape(row.name||row.title)+'</h3>'+
-          (site?'':'<p>'+escape(users?row.email+' · '+row.role:events?row.day+' · '+(row.active?'Published':'Unpublished'):blogs?(row.status==='published'?'Published':'Draft'):row.id)+'</p>')+
+          (site?'':'<p>'+escape(users?row.email+' · '+row.role:events?row.day+' · '+(row.active?'Published':'Unpublished'):blogs?(row.status==='published'?'Published':'Draft'):home?(row.visible?'Shown':'Hidden'):row.id)+'</p>')+
           button('Edit','data-admin-edit="'+i+'"','secondary')+
           (blogs?button('Delete','data-admin-delete="'+i+'"','secondary'):'')+
           (events?button(row.active?'Unpublish':'Publish','data-admin-active="'+i+'"','secondary'):'')+'</article>').join('')||'<p>No matching entries.</p>'
@@ -1409,7 +1411,7 @@ async function adminPage(version,section='pandits'){
           return input(key,title,{value,type,required:!['fee','hindi','source'].includes(key)})
         }).join('')
         let savedId=row?.id
-        open((row?'Edit ':'Add ')+label.toLowerCase(),formBody(body+(users?'':entryPhotoFields(section,row)),'Save'),()=>{
+        open((row?'Edit ':'Add ')+label.toLowerCase(),formBody(body+(users||home?'':entryPhotoFields(section,row)),'Save'),()=>{
           wirePhotoFields()
           submitForm(
           async values=>{
@@ -1421,7 +1423,7 @@ async function adminPage(version,section='pandits'){
           },()=>{dialog.close();inform('Saved.');show()})
         })
       }
-      if(!site)$('#admin-add').onclick=()=>edit()
+      if(!site&&!home)$('#admin-add').onclick=()=>edit()
       if(users){
         $('#admin-search').onsubmit=event=>{event.preventDefault();search=event.currentTarget.elements.q.value;offset=0;show()}
         if($('#admin-prev'))$('#admin-prev').onclick=()=>{offset-=50;show()}

@@ -4,7 +4,16 @@ export const blogCategories={
   'user-review':'User reviews','celebrity-review':'Celebrity reviews'
 }
 export const sitePhotoEntries=[{id:'home-hero',title:'Home banner'}]
+export const homeEntries=[
+  {id:'tours',label:'Tour packages',visible:true},{id:'videos',label:'Video carousel',visible:true},
+  {id:'poojas',label:'Featured poojas',visible:true},{id:'pandits',label:'Pandit profiles',visible:true},
+  {id:'quick-services',label:'Explore services',visible:true},{id:'blogs',label:'Blogs',visible:true},
+  {id:'events',label:'Events',visible:true},{id:'temples',label:'Temple directory',visible:true},
+  {id:'panchang',label:'Panchang',visible:true},{id:'astrology',label:'Astrology',visible:true},
+  {id:'library',label:'Library',visible:true},{id:'consult',label:'Consultation',visible:true},{id:'chadhava',label:'Chadhava',visible:true}
+]
 export const staffCatalogFields={
+  home:[['label','Module'],['visible','Visibility',[['true','Shown'],['false','Hidden']]]],
   pandits:[['name','Name'],['topics','Specialties'],['intro','Introduction','textarea']],
   poojas:[['name','Name'],['category','Category'],['place','Venue'],['description','Description','textarea'],['fee','Fee in INR (blank for quote)','number']],
   tours:[['name','Name'],['place','Destinations'],['description','Description','textarea'],['duration','Duration'],['tourCategory','Tour category'],['itinerary','Itinerary (one heading | description per line)','textarea'],['highlights','Highlights (one per line)','textarea']],
@@ -27,7 +36,7 @@ export async function managedCatalog(db,base,baseTopics){
     return [...index.values()].map(item=>withPhoto(section,item))
   }
   const rituals=items('poojas',items('tours',items('stays',base.rituals)))
-  return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers),videos:items('videos',base.videos||[]),sitePhotos:items('site',sitePhotoEntries)},
+  return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers),videos:items('videos',base.videos||[]),homeSettings:items('home',homeEntries),sitePhotos:items('site',sitePhotoEntries)},
     topics:{...baseTopics,temples:items('temples',baseTopics.temples)},withPhoto,
     blogs:items('blogs',[]).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))}
 }
@@ -36,6 +45,11 @@ export function staffContent(section,input,old,id,field,fail){
   const lines=key=>value(key,6000,false).split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
   const record={...old,id}
   delete record.managedPhoto
+  if(section==='home'){
+    const visible=value('visible')
+    if(!['true','false'].includes(visible))fail(400,'Choose Shown or Hidden.')
+    return {...record,label:value('label'),visible:visible==='true'}
+  }
   if(section==='blogs'){
     const category=value('category'),status=value('status')
     if(!Object.hasOwn(blogCategories,category)||!['draft','published'].includes(status))fail(400,'Choose a valid category and visibility.')
