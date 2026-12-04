@@ -1340,6 +1340,7 @@ async function blogsPage(version,id){
   }catch(error){if(version===renderNumber)$('#blog-content').textContent=error.message}
 }
 function adminFieldValue(row,key){
+  if(key==='visible'&&typeof row.visible==='boolean')return String(row.visible)
   if(row.stayPackage&&Object.hasOwn(row.stayPackage,key))return row.stayPackage[key]
   if(key==='duration')return row.tour?.duration
   if(key==='tourCategory')return row.tour?.category
