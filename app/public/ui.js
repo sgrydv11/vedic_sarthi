@@ -74,14 +74,21 @@ const helpTopics=[
   {label:'Account and sign-in',match:/\b(account|password|login|sign[ -]in|register)\b/i,answer:'Use Sign in at the top of the site. If you are locked out, contact support. Share your email address with support only when needed and keep your password private.',route:'support',link:'Contact support'},
   {label:'Contact support',match:/\b(support|contact|human|agent|help)\b|सहायता/i,answer:'Open Help and support to submit a ticket. Sign in first so you can track the response in My requests.',route:'support',link:'Help and support'}
 ]
+function askAstroGuru(){
+  open('Ask Astro Guru','<p>Astro Guru computes a real chart before answering. Enter your birth date, exact time when known, city, and question.</p><form class="astro-guru-form">'+input('birthDate','Birth date',{type:'date'})+input('birthTime','Birth time (optional)',{type:'time',required:false})+input('city','Birth city')+'<label>Your question<textarea name="question" rows="4" maxlength="800" required placeholder="Ask about career, growth, relationships, timing or a new opportunity."></textarea></label><button class="primary" type="submit">Ask Astro Guru</button></form><div class="astro-guru-result" aria-live="polite"></div>',()=>{
+    const form=$('.astro-guru-form',modal),result=$('.astro-guru-result',modal)
+    form.onsubmit=async event=>{event.preventDefault();const button=form.querySelector('button');button.disabled=true;result.innerHTML='<p role="status">Computing your chart and reading the relevant dasha/transit data…</p>';try{const values=Object.fromEntries(new FormData(form));try{const directory=await fetch('/india-birthplaces.json').then(response=>response.json());const wanted=values.city.toLowerCase();for(const regions of Object.values(directory.regions||{}))for(const cities of Object.values(regions||{})){const found=cities.find(entry=>String(entry[0]).toLowerCase()===wanted);if(found&&found[1]!=null&&found[2]!=null){values.lat=found[1];values.lng=found[2];values.tz='Asia/Kolkata';break} } }catch{} const data=await api('astro/guru','POST',values);result.innerHTML='<article class="card info"><h3>Astro Guru</h3><p>'+escape(data.answer)+'</p><details><summary>Computed evidence</summary><p>Mode: '+escape(data.detectedMode||'natal')+' · Actions: '+escape((data.actions||[]).join(', ')||'natal')+'</p></details></article>'}catch(error){result.innerHTML='<p role="alert">'+escape(error.message||'Astro Guru could not answer right now.')+'</p>'}finally{button.disabled=false}}
+  })
+}
 function askForHelp(){
-  open('Ask for help','<p>Ask about using Avantika or choose a topic.</p><div class="help-topics">'+
+  open('Ask for help','<p>Ask about using Avantika or choose a topic.</p>'+button('Ask Astro Guru','type="button" data-astro-guru','secondary')+'<div class="help-topics">'+
     helpTopics.slice(0,4).map((topic,i)=>button(escape(topic.label),'type="button" data-help-topic="'+i+'"','secondary')).join('')+
     '</div><div class="help-messages" role="log" aria-label="Help conversation"></div>'+
     '<form class="help-form">'+input('question','Your question',{type:'search',maxlength:300})+button('Ask','type="submit"')+'</form>'+
     '<p class="help-contact">'+link('Contact support','support','breadcrumb-link')+'</p>',()=>{
     const messages=$('.help-messages',modal)
     const form=$('.help-form',modal)
+    $('[data-astro-guru]',modal).onclick=()=>askAstroGuru()
     const reply=(question,topic)=>{
       const answer=topic||{answer:'I couldn’t match that question to a help topic. Choose a topic above or contact support for help.',route:'support',link:'Help and support'}
       messages.insertAdjacentHTML('beforeend','<div class="help-exchange"><p class="help-question">'+escape(question)+'</p><p>'+
