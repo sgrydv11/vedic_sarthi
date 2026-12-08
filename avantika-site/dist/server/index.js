@@ -1115,15 +1115,6 @@ function astroIntent(question=''){
   const timing=/when|kab|timing|next|future|upcoming|recent|change|aage|hoga|होगा|कब|भविष्य/.test(q)
   return {categories:found.length?found:['general'],timing}
 }
-function astroAnswer(payload, data, question){
-  const candidate=payload?.answer||payload?.response||payload?.message||payload?.interpretation||data?.answer||data?.interpretation
-  const summary=astroSummary(payload,question)
-  if(typeof candidate==='string'&&candidate.trim()){
-    const answer=candidate.trim()
-    return /^#{1,3}\s|^\d+[.)]\s/m.test(answer)?answer:'## Direct answer\n\n'+answer
-  }
-  return '## Direct answer\n\n'+summary
-}
 function astroSummary(payload,question){
   const data=payload?.results?.find(item=>item.ok)?.data||{}
   const evidence=astroEvidence(data)
@@ -1135,6 +1126,28 @@ function astroSummary(payload,question){
   if(payload.detected_mode)parts.push(`This question was routed to ${payload.detected_mode} analysis.`)
   if(payload.rationale)parts.push(payload.rationale)
   return (parts.join(' ')||'The chart was computed, but no concise summary fields were returned.')+' This is a grounded traditional-astrology reading, not a guarantee or professional medical, legal or financial advice.'
+}
+function astroReadableFallback(payload,data,question){
+  const big=data.summary?.big_three||{}
+  const vedic=data.charts?.vedic||{}
+  const dasha=vedic.vimshottari_dasha||{}
+  const maha=dasha.current_mahadasha||{}
+  const antar=dasha.current_antardasha||{}
+  const placements=`Surya ${astroText(big.sun)}, Chandra ${astroText(big.moon)} aur Lagna ${astroText(big.ascendant)}`
+  const nakshatra=vedic.janma_nakshatra?astroText(vedic.janma_nakshatra):'available nahi'
+  const period=maha.lord?`${astroText(maha.lord)} Mahadasha${antar.lord?` / ${astroText(antar.lord)} Antardasha`:''}`:'current Vimshottari period available nahi'
+  const dates=maha.start||maha.end?` (${maha.start||'—'} se ${maha.end||'—'})`:''
+  const theme=astroThemes[maha.lord]||'apni priorities ko samajhne aur measured decisions lene'
+  return `## Direct answer\n\nAapki kundli ke hisaab se **${placements}**. Janma Nakshatra **${nakshatra}** hai.\n\n### Abhi ka Dasha phase\n\nIs samay **${period}${dates}** chal raha hai. Traditional reading mein iska focus ${theme} par hota hai.\n\n### Aapke sawal ka focus\n\nAapne poocha: **${question}**. Is sawal ke liye Astro Guru ne ${payload.detected_mode||'natal chart'} ke saath current transit context dekha hai. Detailed event timing tabhi di jayegi jab relevant dasha, transit aur chart factors ek saath support karein.\n\n### Saaf calculation note\n\nRashi, nakshatra aur dasha calculated chart facts hain; unka life interpretation traditional Jyotish ke framework mein hai. Yeh guarantee ya medical, legal, financial advice nahi hai.`
+}
+function astroAnswer(payload,data,question){
+  const candidate=payload?.answer||payload?.response||payload?.message||payload?.interpretation||data?.answer||data?.interpretation
+  const machineSummary=typeof candidate==='string'&&/Your calculated placements are|This question was routed|Computed placements:|grounded traditional-astrology reading/i.test(candidate)
+  if(typeof candidate==='string'&&candidate.trim()&&!machineSummary){
+    const answer=candidate.trim()
+    return /^#{1,3}\s|^\d+[.)]\s/m.test(answer)?answer:'## Direct answer\n\n'+answer
+  }
+  return astroReadableFallback(payload,data,question)||'## Direct answer\n\n'+astroSummary(payload,question)
 }
 async function astroGuru(input){
   const question=field(input,'question',800,true)
