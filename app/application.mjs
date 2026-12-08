@@ -58,6 +58,29 @@ function astroEvidence(data={}){
   }
   return rows.slice(0,8)
 }
+function astroIntent(question=''){
+  const q=question.toLowerCase()
+  const routes=[
+    ['career',/job|career|promotion|salary|work|employment|naukri|career|करियर|नौकरी/],
+    ['business',/business|startup|entrepreneur|partnership|व्यवसाय|बिजनेस/],
+    ['finance',/money|finance|wealth|income|loan|property|vehicle|paisa|धन|पैसा|प्रॉपर्टी/],
+    ['relationship',/love|relationship|marriage|shaadi|partner|रिश्ता|विवाह|शादी/],
+    ['foreign',/abroad|foreign|onsite|visa|overseas|विदेश/],
+    ['education',/study|education|exam|learning|college|पढ़ाई|शिक्षा/],
+    ['family',/family|parent|child|children|mother|father|परिवार|माता|पिता|संतान/],
+    ['health',/health|illness|disease|wellbeing|स्वास्थ्य|बीमारी/],
+    ['spiritual',/spiritual|meditation|mantra|remedy|पूजा|मंत्र|आध्यात्मिक/]
+  ]
+  const found=routes.filter(([,pattern])=>pattern.test(q)).map(([name])=>name)
+  const timing=/when|kab|timing|next|future|upcoming|recent|change|aage|hoga|होगा|कब|भविष्य/.test(q)
+  return {categories:found.length?found:['general'],timing}
+}
+function astroAnswer(payload, data, question){
+  const candidate=payload?.answer||payload?.response||payload?.message||payload?.interpretation||data?.answer||data?.interpretation
+  const summary=astroSummary(payload,question)
+  if(typeof candidate==='string'&&candidate.trim()) return candidate.trim()+'\n\n'+summary
+  return summary
+}
 function astroSummary(payload,question){
   const data=payload?.results?.find(item=>item.ok)?.data||{}
   const evidence=astroEvidence(data)
@@ -77,6 +100,8 @@ async function astroGuru(input){
   const city=field(input,'city',160,true)
   const sessionId=field(input,'sessionId',160,false)
   const name=field(input,'name',120,false)
+  const analysisDate=field(input,'analysisDate',20,false)||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date())
+  const intent=astroIntent(question)
   const parsedDate=/^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate)
   if(!parsedDate)fail(400,'Enter birth date as YYYY-MM-DD.')
   let geo={lat:Number(input.lat),lng:Number(input.lng),tz:field(input,'tz',80,false)}
@@ -90,11 +115,12 @@ async function astroGuru(input){
   const profile={year:Number(parsedDate[1]),month:Number(parsedDate[2]),day:Number(parsedDate[3]),hour,minute,lat:Number(geo.lat??geo.latitude),lng:Number(geo.lng??geo.longitude),tz:geo.tz||geo.timezone||'UTC',time_known:Boolean(birthTime),systems:['western','vedic']}
   if(![profile.lat,profile.lng].every(Number.isFinite))fail(502,'The birth city did not return usable coordinates.')
   let response
-  try{response=await fetch('https://astro-api-a2rc.onrender.com/interact',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:question}],...(sessionId?{session_id:sessionId}:{}),profile:{...profile,...(name?{name}: {})},max_context_tokens:5000})})}catch(error){fail(502,'Astro Guru is temporarily unavailable. Please try again.')}
+  const routedQuestion=`User question: ${question}\nAnalysis date: ${analysisDate}\nIntent categories: ${intent.categories.join(', ')}${intent.timing?'\nGive dated, approximate windows for the requested period (7 days, 30 days, 3 months, 6 months or 12 months as appropriate), while clearly separating astronomical dates from uncertain traditional interpretations.':''}\nAnswer the user directly first. Show the calculated astrological evidence used, mention conflicting or missing indicators, and give practical low-risk guidance. Never invent placements, exact personal event dates, certainty, medical diagnoses or guaranteed outcomes.`
+  try{response=await fetch('https://astro-api-a2rc.onrender.com/interact',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:routedQuestion}],...(sessionId?{session_id:sessionId}:{}),profile:{...profile,...(name?{name}: {})},max_context_tokens:7000})})}catch(error){fail(502,'Astro Guru is temporarily unavailable. Please try again.')}
   const payload=await response.json().catch(()=>null)
   if(!response.ok||!payload)fail(502,payload?.detail||'Astro Guru could not compute the chart.')
   const data=payload?.results?.find(item=>item.ok)?.data||{}
-  return {answer:astroSummary(payload,question),question,profile,detectedMode:payload.detected_mode,actions:payload.actions_run,evidence:astroEvidence(data),results:payload.results,sessionId:payload.session_id}
+  return {answer:astroAnswer(payload,data,question),question,profile,analysisDate,intent,detectedMode:payload.detected_mode,actions:payload.actions_run,evidence:astroEvidence(data),results:payload.results,sessionId:payload.session_id}
 }
 function send(res, value, status = 200) {
   res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
