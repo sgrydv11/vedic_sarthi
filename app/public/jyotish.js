@@ -116,12 +116,34 @@ function downloadKundliPdf(kundli,form){
   const lines=['ASTRO GURU KUNDLI REPORT','',`Birth details: ${date} ${time} | ${city}`,'Framework: Vedic sidereal chart, Lahiri ayanamsa, whole-sign houses','',`Ascendant: ${kundli.ascendant?.rashiName||'-'}`,`Ascendant degree: ${kundli.ascendant?.degree??'-'} deg`, '','PLANETARY SNAPSHOT']
   for(const [name,planet] of Object.entries(kundli.planets||{}))lines.push(`${name}: ${planet.rashiName||'-'} | House ${planet.house||'-'} | ${planet.degree??'-'} deg | ${planet.dignity||'neutral'}`)
   lines.push('','VIMSHOTTARI DASHA (100 YEARS)')
-  for(const dasha of (kundli.dasha?.mahadashas||[]))lines.push(`${dasha.planet}: ${new Date(dasha.startTime).toLocaleDateString('en-IN')} - ${new Date(dasha.endTime).toLocaleDateString('en-IN')}`)
+  for(const dasha of (kundli.dasha?.mahadashas||[])){
+    lines.push(`${dasha.planet}: ${new Date(dasha.startTime).toLocaleDateString('en-IN')} - ${new Date(dasha.endTime).toLocaleDateString('en-IN')}`)
+    for(const antar of (dasha.antars||[])){
+      lines.push(`  ${dasha.planet}/${antar.planet}: ${new Date(antar.startTime).toLocaleDateString('en-IN')} - ${new Date(antar.endTime).toLocaleDateString('en-IN')}`)
+      for(const pratyantar of (antar.pratyantars||[]))lines.push(`    ${dasha.planet}/${antar.planet}/${pratyantar.planet}: ${new Date(pratyantar.startTime).toLocaleDateString('en-IN')} - ${new Date(pratyantar.endTime).toLocaleDateString('en-IN')}`)
+    }
+  }
   lines.push('','CALCULATED MODULES','D1 Rashi, Chandra Kundli, Surya Kundli, D2-D60 divisional charts','Graha Drishti, Ashtakavarga, Bhava Chalit, KP astrology','Special Lagnas and Jaimini Arudha','', 'Note: Astrology is a traditional interpretive system, not a guarantee or professional medical, legal or financial advice.')
   const pages=[];for(let i=0;i<lines.length;i+=42)pages.push(lines.slice(i,i+42))
+  const chartStreams=[]
+  const chartKeys=Object.keys(kundli.vargas||{})
+  const chartCenters=[[200,100],[100,31],[31,100],[100,200],[31,300],[100,369],[200,300],[300,369],[369,300],[300,200],[369,100],[300,31]]
+  for(const key of chartKeys){
+    const chart=kundli.vargas[key], title=key.toUpperCase()+' - '+(vargaNames[key]?.[0]||'Divisional chart')+' - Lagna '+(chart.ascendant?.rashiName||'-')
+    let stream='BT\n/F1 15 Tf\n42 800 Td\n('+pdfEscape(title)+') Tj\nET\nq\n1 0 0 1 100 220 cm\n1 w\n0 0 m 400 0 l 400 400 l 0 400 l 0 0 l S\n0 0 m 400 400 l S\n400 0 m 0 400 l S\n200 0 m 400 200 l 200 400 l 0 200 l 200 0 l S\nQ\n'
+    const houses=chart.houses||[]
+    for(let i=0;i<houses.length;i++){
+      const house=houses[i], [sx,sy]=chartCenters[i]||[200,200], x=100+sx, y=620-sy
+      stream+=`BT\n/F1 10 Tf\n${x-12} ${y+12} Td\n(${pdfEscape('H'+house.number+' | Rashi '+(house.rashi??'-'))}) Tj\nET\n`
+      const names=(house.planets||[]).map(name=>grahaLabels[name]||name.slice(0,3)).join(' ')
+      if(names)stream+=`BT\n/F1 10 Tf\n${x-12} ${y-4} Td\n(${pdfEscape(names)}) Tj\nET\n`
+    }
+    chartStreams.push(stream)
+  }
   const objects=[];const add=body=>{objects.push(body);return objects.length}
   const catalog=[];const pageIds=[];const contentIds=[];const fontId=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
   for(const pageLines of pages){let stream='BT\n/F1 10 Tf\n42 800 Td\n';pageLines.forEach((line,index)=>{if(index===0)stream+='/F1 16 Tf\n0 -22 Td\n';else stream+='/F1 10 Tf\n0 -17 Td\n';stream+=`(${pdfEscape(line)}) Tj\n`});stream+='ET';const contentId=add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);contentIds.push(contentId);pageIds.push(add(''))}
+  for(const stream of chartStreams){const contentId=add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);contentIds.push(contentId);pageIds.push(add(''))}
   const pagesId=add('');for(const pageId of pageIds){const index=pageIds.indexOf(pageId);objects[pageId-1]=`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentIds[index]} 0 R >>`;catalog.push(`${pageId} 0 R`)}objects[pagesId-1]=`<< /Type /Pages /Kids [${catalog.join(' ')}] /Count ${pageIds.length} >>`;const catalogId=add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`)
   let pdf='%PDF-1.4\n',offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(pdf.length);pdf+=`${i+1} 0 obj\n${objects[i]}\nendobj\n`}const xref=pdf.length;pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';pdf+=`trailer\n<< /Size ${objects.length+1} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF`;const blob=new Blob([pdf],{type:'application/pdf'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`kundli-${date||'report'}.pdf`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
