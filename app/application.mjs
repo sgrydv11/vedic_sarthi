@@ -41,18 +41,31 @@ const statuses = {
 const requestStatuses = [...new Set(Object.values(statuses).flat()),'Cancelled']
 function fail(status, message) { throw Object.assign(new Error(message), { status }) }
 const astroThemes={Mercury:'communication, learning, analysis and commercial decisions',Moon:'home, emotions, family and public visibility',Sun:'leadership, confidence and responsibility',Mars:'initiative, competition and disciplined action',Jupiter:'education, mentors, expansion and opportunity',Venus:'relationships, creativity, comfort and collaboration',Saturn:'structure, patience and long-term work',Rahu:'new environments, ambition and careful choices',Ketu:'simplification, reflection and spiritual focus'}
-function astroSummary(payload,question){
-  const data=payload?.results?.find(item=>item.ok)?.data||{}
+function astroEvidence(data={}){
   const big=data.summary?.big_three||{}
   const vedic=data.charts?.vedic||{}
   const dasha=vedic.vimshottari_dasha||{}
-  const maha=dasha.current_mahadasha?.lord
-  const antar=dasha.current_antardasha?.lord
+  const rows=[]
+  if(big.sun||big.moon||big.ascendant) rows.push(`Sun: ${big.sun||'—'} · Moon: ${big.moon||'—'} · Ascendant: ${big.ascendant||'—'}`)
+  if(vedic.janma_nakshatra) rows.push(`Janma Nakshatra: ${vedic.janma_nakshatra}`)
+  const maha=dasha.current_mahadasha||{}
+  const antar=dasha.current_antardasha||{}
+  if(maha.lord||antar.lord) rows.push(`Vimshottari: ${maha.lord||'—'} Mahadasha${antar.lord?` / ${antar.lord} Antardasha`:''}${maha.start||maha.end?` (${maha.start||'—'} to ${maha.end||'—'})`:''}`)
+  const charts=vedic.divisional_charts||vedic.vargas||{}
+  if(charts&&typeof charts==='object'){
+    const names=Object.keys(charts).filter(key=>/^d?(1|2|3|4|7|9|10|12|16|20|24|27|30|40|45|60)$/i.test(key))
+    if(names.length) rows.push(`Divisional charts available: ${names.map(name=>name.toUpperCase().startsWith('D')?name.toUpperCase():'D'+name).join(', ')}`)
+  }
+  return rows.slice(0,8)
+}
+function astroSummary(payload,question){
+  const data=payload?.results?.find(item=>item.ok)?.data||{}
+  const evidence=astroEvidence(data)
+  const [placement,nakshatra,dasha]=evidence
   const parts=[]
-  if(big.sun||big.moon||big.ascendant)parts.push(`Computed placements: Sun ${big.sun||'—'}, Moon ${big.moon||'—'}, Ascendant ${big.ascendant||'—'}.`)
-  if(vedic.janma_nakshatra)parts.push(`Vedic birth star: ${vedic.janma_nakshatra}.`)
-  if(maha)parts.push(`Current Vimshottari period: ${maha} Mahadasha${antar?' / '+antar+' Antardasha':''}.`)
-  if(maha)parts.push(`This period is traditionally read through ${astroThemes[maha]||'a review of priorities and measured choices'}.`)
+  if(placement)parts.push(`Computed placements: ${placement}.`)
+  if(nakshatra)parts.push(`${nakshatra}.`)
+  if(dasha)parts.push(`${dasha}.`)
   if(payload.detected_mode)parts.push(`Question route: ${payload.detected_mode}.`)
   if(payload.rationale)parts.push(payload.rationale)
   return (parts.join(' ')||'The chart was computed, but no concise summary fields were returned.')+' This is a grounded traditional-astrology reading, not a guarantee or professional medical, legal or financial advice.'
@@ -62,6 +75,8 @@ async function astroGuru(input){
   const birthDate=field(input,'birthDate',20,true)
   const birthTime=field(input,'birthTime',10,false)
   const city=field(input,'city',160,true)
+  const sessionId=field(input,'sessionId',160,false)
+  const name=field(input,'name',120,false)
   const parsedDate=/^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate)
   if(!parsedDate)fail(400,'Enter birth date as YYYY-MM-DD.')
   let geo={lat:Number(input.lat),lng:Number(input.lng),tz:field(input,'tz',80,false)}
@@ -75,10 +90,11 @@ async function astroGuru(input){
   const profile={year:Number(parsedDate[1]),month:Number(parsedDate[2]),day:Number(parsedDate[3]),hour,minute,lat:Number(geo.lat??geo.latitude),lng:Number(geo.lng??geo.longitude),tz:geo.tz||geo.timezone||'UTC',time_known:Boolean(birthTime),systems:['western','vedic']}
   if(![profile.lat,profile.lng].every(Number.isFinite))fail(502,'The birth city did not return usable coordinates.')
   let response
-  try{response=await fetch('https://astro-api-a2rc.onrender.com/interact',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:question}],profile,max_context_tokens:5000})})}catch(error){fail(502,'Astro Guru is temporarily unavailable. Please try again.')}
+  try{response=await fetch('https://astro-api-a2rc.onrender.com/interact',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:question}],...(sessionId?{session_id:sessionId}:{}),profile:{...profile,...(name?{name}: {})},max_context_tokens:5000})})}catch(error){fail(502,'Astro Guru is temporarily unavailable. Please try again.')}
   const payload=await response.json().catch(()=>null)
   if(!response.ok||!payload)fail(502,payload?.detail||'Astro Guru could not compute the chart.')
-  return {answer:astroSummary(payload,question),question,profile,detectedMode:payload.detected_mode,actions:payload.actions_run,results:payload.results,sessionId:payload.session_id}
+  const data=payload?.results?.find(item=>item.ok)?.data||{}
+  return {answer:astroSummary(payload,question),question,profile,detectedMode:payload.detected_mode,actions:payload.actions_run,evidence:astroEvidence(data),results:payload.results,sessionId:payload.session_id}
 }
 function send(res, value, status = 200) {
   res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
