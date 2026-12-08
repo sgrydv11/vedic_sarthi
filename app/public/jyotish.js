@@ -109,6 +109,22 @@ function futureOutlook(kundli){
   const themes={Sun:'leadership, visibility and responsibility',Moon:'emotional balance, family and home decisions',Mars:'initiative, courage and disciplined action',Mercury:'learning, communication and commercial decisions',Jupiter:'education, guidance and steady expansion',Venus:'relationships, creativity and comforts',Saturn:'patience, structure and long-term work',Rahu:'new environments, ambition and careful decision-making',Ketu:'simplification, reflection and spiritual focus'}
   return '<section class="card info section" aria-labelledby="outlook-heading"><h3 id="outlook-heading">Future outlook</h3><p>Based on traditional Vedic astrology, this chart has '+esc(lagna)+' Lagna and Moon in '+esc(moon)+'. The current Vimshottari period is '+esc(planet)+', which is traditionally associated with '+esc(themes[planet]||'reviewing priorities and making measured choices')+'. The next phase is best used for consistent effort, clear communication and thoughtful decisions rather than treating any prediction as fixed.</p><small>Astrology is a cultural and spiritual guidance tool, not a guarantee of future events or professional financial, medical or legal advice.</small></section>'
 }
+function pdfEscape(text){return String(text??'').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)').replace(/[^\x20-\x7E]/g,'?')}
+function downloadKundliPdf(kundli,form){
+  const date=form.elements.firstDate.value, time=form.elements.firstTime.value
+  const city=form.elements.firstPlace?.selectedOptions?.[0]?.textContent||'Birth place'
+  const lines=['ASTRO GURU KUNDLI REPORT','',`Birth details: ${date} ${time} | ${city}`,'Framework: Vedic sidereal chart, Lahiri ayanamsa, whole-sign houses','',`Ascendant: ${kundli.ascendant?.rashiName||'-'}`,`Ascendant degree: ${kundli.ascendant?.degree??'-'} deg`, '','PLANETARY SNAPSHOT']
+  for(const [name,planet] of Object.entries(kundli.planets||{}))lines.push(`${name}: ${planet.rashiName||'-'} | House ${planet.house||'-'} | ${planet.degree??'-'} deg | ${planet.dignity||'neutral'}`)
+  lines.push('','VIMSHOTTARI DASHA (100 YEARS)')
+  for(const dasha of (kundli.dasha?.mahadashas||[]))lines.push(`${dasha.planet}: ${new Date(dasha.startTime).toLocaleDateString('en-IN')} - ${new Date(dasha.endTime).toLocaleDateString('en-IN')}`)
+  lines.push('','CALCULATED MODULES','D1 Rashi, Chandra Kundli, Surya Kundli, D2-D60 divisional charts','Graha Drishti, Ashtakavarga, Bhava Chalit, KP astrology','Special Lagnas and Jaimini Arudha','', 'Note: Astrology is a traditional interpretive system, not a guarantee or professional medical, legal or financial advice.')
+  const pages=[];for(let i=0;i<lines.length;i+=42)pages.push(lines.slice(i,i+42))
+  const objects=[];const add=body=>{objects.push(body);return objects.length}
+  const catalog=[];const pageIds=[];const contentIds=[];const fontId=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+  for(const pageLines of pages){let stream='BT\n/F1 10 Tf\n42 800 Td\n';pageLines.forEach((line,index)=>{if(index===0)stream+='/F1 16 Tf\n0 -22 Td\n';else stream+='/F1 10 Tf\n0 -17 Td\n';stream+=`(${pdfEscape(line)}) Tj\n`});stream+='ET';const contentId=add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);contentIds.push(contentId);pageIds.push(add(''))}
+  const pagesId=add('');for(const pageId of pageIds){const index=pageIds.indexOf(pageId);objects[pageId-1]=`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentIds[index]} 0 R >>`;catalog.push(`${pageId} 0 R`)}objects[pagesId-1]=`<< /Type /Pages /Kids [${catalog.join(' ')}] /Count ${pageIds.length} >>`;const catalogId=add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`)
+  let pdf='%PDF-1.4\n',offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(pdf.length);pdf+=`${i+1} 0 obj\n${objects[i]}\nendobj\n`}const xref=pdf.length;pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';pdf+=`trailer\n<< /Size ${objects.length+1} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF`;const blob=new Blob([pdf],{type:'application/pdf'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`kundli-${date||'report'}.pdf`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
 function birthFields(prefix,name) {
   return '<fieldset><legend>'+name+'</legend><div class="panchang-controls">'+
     '<label>Date of birth<input name="'+prefix+'Date" type="date" min="1906-01-01" required></label>'+
@@ -230,7 +246,7 @@ export function mountJyotish(root,mode) {
           '<section class="card info section"><h3>Transit details</h3>'+fold('Sade Sati and other transits',transit.specialTransits)+'</section>'
       }else{
         const moon=getChandraKundli(first),sun=getSuryaKundli(first)
-        result.innerHTML=futureOutlook(first)+'<label>Chart language<select name="chartLanguage"><option value="en">English</option><option value="hi" lang="hi">हिन्दी</option></select></label>'+ 
+        result.innerHTML='<p class="kundli-pdf-action"><button type="button" class="secondary" id="download-kundli-pdf">Download Kundli PDF</button></p>'+futureOutlook(first)+'<label>Chart language<select name="chartLanguage"><option value="en">English</option><option value="hi" lang="hi">हिन्दी</option></select></label>'+ 
           '<label class="tick"><input type="checkbox" name="showHouses" checked> Show house numbers</label>'+
           '<div data-chart="birth"></div>'+
           '<details class="festival-entry"><summary data-chart-label="moon">Chandra Kundli</summary><div data-chart="moon"></div></details>'+
@@ -269,6 +285,8 @@ export function mountJyotish(root,mode) {
           timeline.innerHTML=dashaTimeline(first,hindi)
           showCharts()
         }
+        result.querySelector('#download-kundli-pdf').onclick=()=>downloadKundliPdf(first,form)
+        downloadKundliPdf(first,form)
         language.addEventListener('change',showLanguage)
         houseNumbers.addEventListener('change',showCharts)
         showLanguage()
