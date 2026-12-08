@@ -89,8 +89,11 @@ function astroIntent(question=''){
 function astroAnswer(payload, data, question){
   const candidate=payload?.answer||payload?.response||payload?.message||payload?.interpretation||data?.answer||data?.interpretation
   const summary=astroSummary(payload,question)
-  if(typeof candidate==='string'&&candidate.trim()) return candidate.trim()+'\n\n'+summary
-  return summary
+  if(typeof candidate==='string'&&candidate.trim()){
+    const answer=candidate.trim()
+    return /^#{1,3}\s|^\d+[.)]\s/m.test(answer)?answer:'## Direct answer\n\n'+answer
+  }
+  return '## Direct answer\n\n'+summary
 }
 function astroSummary(payload,question){
   const data=payload?.results?.find(item=>item.ok)?.data||{}
@@ -126,7 +129,7 @@ async function astroGuru(input){
   const profile={year:Number(parsedDate[1]),month:Number(parsedDate[2]),day:Number(parsedDate[3]),hour,minute,lat:Number(geo.lat??geo.latitude),lng:Number(geo.lng??geo.longitude),tz:geo.tz||geo.timezone||'UTC',time_known:Boolean(birthTime),systems:['western','vedic']}
   if(![profile.lat,profile.lng].every(Number.isFinite))fail(502,'The birth city did not return usable coordinates.')
   let response
-  const routedQuestion=`User question: ${question}\nAnalysis date: ${analysisDate}\nIntent categories: ${intent.categories.join(', ')}${intent.timing?'\nGive dated, approximate windows for the requested period (7 days, 30 days, 3 months, 6 months or 12 months as appropriate), while clearly separating astronomical dates from uncertain traditional interpretations.':''}\nAnswer in concise Hinglish using Markdown. Start with a numbered or ## heading that directly answers the question. Explain the active Dasha/Antardasha/Pratyantardasha change, the relevant planet, house and verified natal placement, then add a dated heading such as **4–22 December 2026 ke possible effects:** followed by 4–8 practical bullet points. End with supportive guidance and a short uncertainty note. Show the calculated astrological evidence used, mention conflicting or missing indicators, and never invent placements, exact personal event dates, certainty, medical diagnoses or guaranteed outcomes.`
+  const routedQuestion=`LATEST USER QUESTION (answer only this, do not repeat or reuse the previous answer): ${question}\nAnalysis date: ${analysisDate}\nIntent categories: ${intent.categories.join(', ')}${intent.timing?'\nGive dated, approximate windows for the requested period (7 days, 30 days, 3 months, 6 months or 12 months as appropriate), while clearly separating astronomical dates from uncertain traditional interpretations.':''}\nAnswer in concise Hinglish using Markdown. Start with a numbered or ## heading that directly answers the latest question. Explain the active Dasha/Antardasha/Pratyantardasha change, the relevant planet, house and verified natal placement, then add a dated heading such as **4–22 December 2026 ke possible effects:** followed by 4–8 practical bullet points. End with supportive guidance and a short uncertainty note. Show the calculated astrological evidence used, mention conflicting or missing indicators, and never invent placements, exact personal event dates, certainty, medical diagnoses or guaranteed outcomes.`
   try{response=await fetch('https://astro-api-a2rc.onrender.com/interact',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:routedQuestion}],...(sessionId?{session_id:sessionId}:{}),profile:{...profile,...(name?{name}: {})},max_context_tokens:7000})})}catch(error){fail(502,'Astro Guru is temporarily unavailable. Please try again.')}
   const payload=await response.json().catch(()=>null)
   if(!response.ok||!payload)fail(502,payload?.detail||'Astro Guru could not compute the chart.')
