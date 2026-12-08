@@ -101,7 +101,7 @@ function askForHelp(){
     '<p class="help-contact">'+link('Contact support','support','breadcrumb-link')+'</p>',()=>{
     const messages=$('.help-messages',modal)
     const form=$('.help-form',modal)
-    $('[data-astro-guru]',modal).onclick=()=>askAstroGuru()
+    $('[data-astro-guru]',modal).onclick=()=>{dialog.close();window.location.hash='#astrology/janam-kundli'}
     const reply=(question,topic)=>{
       const answer=topic||{answer:'I couldn’t match that question to a help topic. Choose a topic above or contact support for help.',route:'support',link:'Help and support'}
       messages.insertAdjacentHTML('beforeend','<div class="help-exchange"><p class="help-question">'+escape(question)+'</p><p>'+
@@ -357,7 +357,8 @@ function jyotishPage(mode) {
   const title=jyotishTools[mode]
   main.innerHTML=breadcrumbs([['Astrology','astrology'],[title]])+heading('VEDIC ASTROLOGY',title,'')+
     '<section id="jyotish-tool"><p role="status">Loading calculator…</p></section>'+
-    (mode==='gochar'?'':'<p>'+link('Request a Pandit review','astrology/'+mode+'/book','secondary')+'</p>')
+    (mode==='gochar'?'':'<p class="astrology-actions">'+link('Request a Pandit review','astrology/'+mode+'/book','secondary')+' <button id="ask-astro-guru" class="secondary" type="button">Ask Astro Guru</button></p>')
+  if(mode!=='gochar')$('#ask-astro-guru').onclick=askAstroGuru
   const target=$('#jyotish-tool')
   import('./jyotish.js').then(({mountJyotish})=>{
     if(target.isConnected)mountJyotish(target,mode)
