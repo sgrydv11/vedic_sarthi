@@ -1070,13 +1070,24 @@ const statuses = {
 const requestStatuses = [...new Set(Object.values(statuses).flat()),'Cancelled']
 function fail(status, message) { throw Object.assign(new Error(message), { status }) }
 const astroThemes={Mercury:'communication, learning, analysis and commercial decisions',Moon:'home, emotions, family and public visibility',Sun:'leadership, confidence and responsibility',Mars:'initiative, competition and disciplined action',Jupiter:'education, mentors, expansion and opportunity',Venus:'relationships, creativity, comfort and collaboration',Saturn:'structure, patience and long-term work',Rahu:'new environments, ambition and careful choices',Ketu:'simplification, reflection and spiritual focus'}
+function astroText(value,fallback='—'){
+  if(value===null||value===undefined||value==='')return fallback
+  if(typeof value==='string'||typeof value==='number')return String(value)
+  if(typeof value==='object'){
+    const name=value.name||value.nakshatra||value.lord||value.planet||value.sign||value.rashi||value.label
+    const pada=value.pada??value.nakshatra_pada??value.nakshatraPada
+    if(name)return String(name)+(pada!==undefined&&pada!==null?` (Pada ${pada})`:'')
+    try{return JSON.stringify(value)}catch{return fallback}
+  }
+  return String(value)
+}
 function astroEvidence(data={}){
   const big=data.summary?.big_three||{}
   const vedic=data.charts?.vedic||{}
   const dasha=vedic.vimshottari_dasha||{}
   const rows=[]
   if(big.sun||big.moon||big.ascendant) rows.push(`Sun: ${big.sun||'—'} · Moon: ${big.moon||'—'} · Ascendant: ${big.ascendant||'—'}`)
-  if(vedic.janma_nakshatra) rows.push(`Janma Nakshatra: ${vedic.janma_nakshatra}`)
+  if(vedic.janma_nakshatra) rows.push(`Janma Nakshatra: ${astroText(vedic.janma_nakshatra)}`)
   const maha=dasha.current_mahadasha||{}
   const antar=dasha.current_antardasha||{}
   if(maha.lord||antar.lord) rows.push(`Vimshottari: ${maha.lord||'—'} Mahadasha${antar.lord?` / ${antar.lord} Antardasha`:''}${maha.start||maha.end?` (${maha.start||'—'} to ${maha.end||'—'})`:''}`)
@@ -1115,10 +1126,10 @@ function astroSummary(payload,question){
   const evidence=astroEvidence(data)
   const [placement,nakshatra,dasha]=evidence
   const parts=[]
-  if(placement)parts.push(`Computed placements: ${placement}.`)
-  if(nakshatra)parts.push(`${nakshatra}.`)
-  if(dasha)parts.push(`${dasha}.`)
-  if(payload.detected_mode)parts.push(`Question route: ${payload.detected_mode}.`)
+  if(placement)parts.push(`Your calculated placements are ${placement}.`)
+  if(nakshatra)parts.push(`Your ${nakshatra.toLowerCase()}.`)
+  if(dasha)parts.push(`Your current Vimshottari period is ${dasha.replace(/^Vimshottari:\s*/,'')}.`)
+  if(payload.detected_mode)parts.push(`This question was routed to ${payload.detected_mode} analysis.`)
   if(payload.rationale)parts.push(payload.rationale)
   return (parts.join(' ')||'The chart was computed, but no concise summary fields were returned.')+' This is a grounded traditional-astrology reading, not a guarantee or professional medical, legal or financial advice.'
 }
