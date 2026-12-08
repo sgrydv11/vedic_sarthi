@@ -213,6 +213,11 @@ export function mountJyotish(root,mode) {
     try {
       const options={ayanamsa:'lahiri',houseSystem:'whole_sign',includeChalit:!matching&&!gochar,includeKp:!matching&&!gochar}
       const first=chart(form,'first',options,places)
+      if(!matching&&!gochar){
+        const placeField=form.elements.firstPlace
+        const profile={birthDate:form.elements.firstDate.value,birthTime:form.elements.firstTime.value,city:placeField?.selectedOptions?.[0]?.textContent?.replace(/,\s*[^,]+$/,'')||'Ujjain',lat:first.birthDetails.lat,lng:first.birthDetails.lon,tz:'Asia/Kolkata'}
+        try{sessionStorage.setItem('astroGuruProfile',JSON.stringify(profile))}catch{}
+      }
       if(matching){
         const second=chart(form,'second',options,places)
         const match=matchKundli(first,second)
