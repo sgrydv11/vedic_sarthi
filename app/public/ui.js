@@ -9,6 +9,21 @@ const navDrawer = $('#nav-drawer')
 const drawerLinks = $('#drawer-links')
 const helpAgent = $('#help-agent')
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+function astroMarkdown(value){
+  const lines=String(value??'').split(/\r?\n/),out=[];let list=false
+  const closeList=()=>{if(list){out.push('</ul>');list=false}}
+  for(const raw of lines){
+    const line=raw.trim()
+    if(!line){closeList();continue}
+    const bold=text=>text.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    if(/^[-*]\s+/.test(line)){if(!list){out.push('<ul>');list=true}out.push('<li>'+bold(escape(line.replace(/^[-*]\s+/,'')))+'</li>');continue}
+    closeList()
+    if(/^###\s+/.test(line))out.push('<h4>'+bold(escape(line.replace(/^###\s+/,'')))+'</h4>')
+    else if(/^##\s+/.test(line))out.push('<h3>'+bold(escape(line.replace(/^##\s+/,'')))+'</h3>')
+    else out.push('<p>'+bold(escape(line))+'</p>')
+  }
+  closeList();return out.join('')
+}
 const money = value => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value)
 const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata'}).format(new Date())
 const formatDate = date => new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'}).format(new Date(date))
@@ -91,7 +106,7 @@ function askAstroGuru(){
     form.elements.questionPreset.onchange=()=>{if(form.elements.questionPreset.value&&form.elements.questionPreset.value!=='custom')form.elements.question.value=form.elements.questionPreset.value;if(form.elements.questionPreset.value==='custom'){form.elements.question.value='';form.elements.question.focus()}}
     let sessionId=''
     const locate=async values=>{try{const directory=await fetch('/india-birthplaces.json').then(response=>response.json());const wanted=values.city.toLowerCase();outer:for(const regions of Object.values(directory.regions||{}))for(const cities of Object.values(regions||{})){const found=cities.find(entry=>String(entry[0]).toLowerCase()===wanted);if(found&&found[1]!=null&&found[2]!=null){values.lat=found[1];values.lng=found[2];values.tz='Asia/Kolkata';break outer}}}catch{}return values}
-    const render=data=>{sessionId=data.sessionId||sessionId;const evidence=(data.evidence||[]).map(item=>'<li>'+escape(item)+'</li>').join('');const categories=data.intent?.categories?.join(', ')||'general';result.innerHTML='<article class="card info"><h3>Astro Guru</h3><p>'+escape(data.answer)+'</p><details open><summary>Computed evidence</summary><p>Intent: '+escape(categories)+' · Analysis date: '+escape(data.analysisDate||'today')+' · Mode: '+escape(data.detectedMode||'natal')+' · Actions: '+escape((data.actions||[]).join(', ')||'natal')+'</p>'+(evidence?'<ul>'+evidence+'</ul>':'<p>Detailed evidence was not returned by the calculation service.</p>')+'</details><form class="astro-followup-form"><label>Ask a follow-up question<textarea name="question" rows="3" maxlength="800" required placeholder="Ask another question about this same chart."></textarea></label><button class="secondary" type="submit">Continue this reading</button></form></article>';$('.astro-followup-form',result).onsubmit=followup}
+    const render=data=>{sessionId=data.sessionId||sessionId;const evidence=(data.evidence||[]).map(item=>'<li>'+escape(item)+'</li>').join('');const categories=data.intent?.categories?.join(', ')||'general';result.innerHTML='<article class="card info"><h3>Astro Guru</h3><div class="astro-answer">'+astroMarkdown(data.answer)+'</div><details open><summary>Computed evidence</summary><p>Intent: '+escape(categories)+' · Analysis date: '+escape(data.analysisDate||'today')+' · Mode: '+escape(data.detectedMode||'natal')+' · Actions: '+escape((data.actions||[]).join(', ')||'natal')+'</p>'+(evidence?'<ul>'+evidence+'</ul>':'<p>Detailed evidence was not returned by the calculation service.</p>')+'</details><form class="astro-followup-form"><label>Ask a follow-up question<textarea name="question" rows="3" maxlength="800" required placeholder="Ask another question about this same chart."></textarea></label><button class="secondary" type="submit">Continue this reading</button></form></article>';$('.astro-followup-form',result).onsubmit=followup}
     const followup=async event=>{event.preventDefault();const followForm=event.currentTarget;const button=followForm.querySelector('button');button.disabled=true;const values={...savedProfile,question:followForm.elements.question.value,sessionId};result.insertAdjacentHTML('afterbegin','<p role="status">Reading the same chart with your follow-up…</p>');try{render(await api('astro/guru','POST',await locate(values)))}catch(error){result.insertAdjacentHTML('afterbegin','<p role="alert">'+escape(error.message||'Astro Guru could not answer right now.')+'</p>')}finally{button.disabled=false}}
     form.onsubmit=async event=>{event.preventDefault();const button=form.querySelector('button');button.disabled=true;result.innerHTML='<p role="status">Computing your chart and reading the relevant dasha/transit data…</p>';try{if(!savedProfile.birthDate)throw new Error('Please calculate your Janam Kundli first so Astro Guru has verified birth details.');const values={...savedProfile,...Object.fromEntries(new FormData(form))};const data=await api('astro/guru','POST',await locate(values));render(data)}catch(error){result.innerHTML='<p role="alert">'+escape(error.message||'Astro Guru could not answer right now.')+'</p>'}finally{button.disabled=false}}
   })
