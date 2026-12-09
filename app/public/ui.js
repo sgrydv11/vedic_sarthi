@@ -328,6 +328,7 @@ function home() {
     (homeVisible('tours')?homeTours():'')+(homeVisible('videos')?videoPlayerSection():'')+(homeVisible('quick-services')?'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.filter(([path])=>homeVisible(path.split('/')[0])).map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>':'')+
     (homeVisible('poojas')?'<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>':'')+(catalog.blogs?.length?homeBlogPreview():'')+(homeVisible('pandits')?panditProfiles():'')
   setupTourCarousel($('#home-tours'))
+  setupTourCarousel($('#home-blogs'))
   setupPanditCarousel($('#pandit-carousel'))
   setupVideoPlayer()
 }
@@ -335,7 +336,7 @@ function homeBlogPreview() {
   const posts=(catalog.blogs||[]).filter(post=>post.status==='published').slice(0,3)
   if(!posts.length)return ''
   const categories={blog:'Blog posts',newspaper:'Newspaper ads & coverage',media:'Media ads & coverage','user-review':'User reviews','celebrity-review':'Celebrity reviews'}
-  return '<section class="section" aria-labelledby="home-blogs-heading"><div class="section-top"><div><p class="eyebrow">FROM THE JOURNAL</p><h2 id="home-blogs-heading">Latest blogs</h2></div>'+link('View all blogs','blogs','secondary')+'</div><div class="grid blog-preview-grid">'+posts.map(post=>'<article class="card info"><p class="eyebrow">'+escape(categories[post.category]||'Blog')+'</p><h3>'+escape(post.title)+'</h3><p>'+escape(post.body.length>150?post.body.slice(0,147).trimEnd()+'…':post.body)+'</p>'+link('Read more','blogs/'+post.id,'secondary')+'</article>').join('')+'</div></section>'
+  return '<section class="section" aria-labelledby="home-blogs-heading"><div class="section-top"><div><p class="eyebrow">FROM THE JOURNAL</p><h2 id="home-blogs-heading">Latest blogs</h2></div>'+link('View all blogs','blogs','secondary')+'</div><div class="tour-carousel blog-carousel" id="home-blogs" tabindex="0" aria-label="Latest blogs carousel">'+posts.map(post=>'<article class="card info blog-card"><p class="eyebrow">'+escape(categories[post.category]||'Blog')+'</p><h3>'+escape(post.title)+'</h3><p>'+escape(post.body.length>150?post.body.slice(0,147).trimEnd()+'…':post.body)+'</p>'+link('Read more','blogs/'+post.id,'secondary')+'</article>').join('')+'</div></section>'
 }
 function poojas() {
   const unique=values=>[...new Set(values)].sort((a,b)=>a.localeCompare(b))
