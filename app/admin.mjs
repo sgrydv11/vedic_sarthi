@@ -38,7 +38,7 @@ export async function managedCatalog(db,base,baseTopics){
   const rituals=items('poojas',items('tours',items('stays',base.rituals)))
   return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers),videos:items('videos',base.videos||[]),homeSettings:items('home',homeEntries),sitePhotos:items('site',sitePhotoEntries)},
     topics:{...baseTopics,temples:items('temples',baseTopics.temples)},withPhoto,
-    blogs:items('blogs',[]).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''))}
+    blogs:items('blogs',base.blogs||[]).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''))}
 }
 export function staffContent(section,input,old,id,field,fail){
   const value=(key,max=180,required=true)=>field(input,key,max,required)
