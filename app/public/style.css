@@ -166,13 +166,16 @@ body:has(#nav-drawer[open]){overflow:hidden}
   .brand small{letter-spacing:.035em}
   .header-actions{gap:6px}
 }
-.pandit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pandit-carousel{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 16px)/2);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px .7rem;scrollbar-width:thin}
+.pandit-carousel .pandit-card{scroll-snap-align:start}
 .pandit-card{display:grid;grid-template-columns:116px minmax(0,1fr);gap:18px;padding:20px;align-items:start}
 .pandit-card h3,.pandit-card p{margin:0 0 7px}
 .pandit-portrait{overflow:hidden;border-radius:50%;width:116px;aspect-ratio:1;border:3px solid #efdfd7}
 .pandit-portrait img{display:block;width:100%;height:100%;object-fit:cover}
+.pandit-carousel-controls{display:flex;gap:8px}
+.pandit-carousel-controls button{width:42px;height:42px;padding:0;font-size:1.5rem;line-height:1}
 .google-signin{display:flex;margin:0 0 14px}
-@media(max-width:760px){.pandit-grid{grid-template-columns:1fr}}
+@media(max-width:760px){.pandit-carousel{grid-auto-columns:86%}}
 @media(max-width:420px){.pandit-card{grid-template-columns:76px minmax(0,1fr);gap:12px;padding:14px}.pandit-portrait{width:76px}}
 .preserve-text{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(min-width:821px){header nav{flex-wrap:wrap;justify-content:center;gap:2px 13px}}

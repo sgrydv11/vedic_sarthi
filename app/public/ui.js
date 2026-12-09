@@ -219,11 +219,11 @@ function tourPhotoForCard(item) {
 function panditProfiles() {
   const pandits=catalog.pandits||[]
   if(!pandits.length)return ''
-  return '<section class="section pandit-section" aria-labelledby="pandit-heading"><h2 id="pandit-heading">Pandit Ji profiles</h2><div class="pandit-grid">'+
+  return '<section class="section pandit-section" aria-labelledby="pandit-heading"><div class="tour-heading-row"><h2 id="pandit-heading">Pandit Ji profiles</h2><div class="pandit-carousel-controls"><button class="secondary" type="button" id="pandit-prev" aria-label="Previous pandit">‹</button><button class="secondary" type="button" id="pandit-next" aria-label="Next pandit">›</button></div></div><div class="pandit-carousel" id="pandit-carousel" tabindex="0" aria-label="Pandit Ji profiles">'+
     pandits.map(pandit=>'<article class="card pandit-card">'+
       (entryPhoto(pandit,pandit.photo?'/'+pandit.photo+'.jpg':'')?'<div class="pandit-portrait">'+entryImage(pandit,entryPhoto(pandit,pandit.photo?'/'+pandit.photo+'.jpg':''))+'</div>':'<span class="feature-icon" aria-hidden="true">'+icon('diya')+'</span>')+
       '<div><h3>'+escape(pandit.name)+'</h3><p class="eyebrow">'+escape(pandit.topics)+'</p><p>'+escape(pandit.intro)+'</p>'+
-      (pandit.fictional?'<small>Fictional profile'+(pandit.managedPhoto===undefined&&pandit.photo?' with AI-generated portrait':'')+'.</small>':'')+'</div></article>').join('')+'</div></section>'
+      (pandit.fictional?'<small>Demo profile · replace from Admin</small>':'')+'</div></article>').join('')+'</div></section>'
 }
 function tourPhoto(item) {
   return item.managedPhoto===undefined?(item.tour.image?{url:'/'+item.tour.image.path,alt:item.tour.image.alt}:null):
@@ -309,6 +309,15 @@ function setupTourCarousel(track) {
     track.scrollBy({left:step(),behavior:'smooth'})
   },2000)
 }
+function setupPanditCarousel(track) {
+  if(!track||track.children.length<2)return
+  const step=()=>{const first=track.children[0],second=track.children[1];return second.getBoundingClientRect().left-first.getBoundingClientRect().left}
+  const move=direction=>track.scrollBy({left:direction*step(),behavior:'smooth'})
+  $('#pandit-prev')?.addEventListener('click',()=>move(-1))
+  $('#pandit-next')?.addEventListener('click',()=>move(1))
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const timer=setInterval(()=>{if(!track.isConnected){clearInterval(timer);return}if(reduced.matches||document.hidden||track.matches(':hover,:focus-within'))return;move(1)},4000)
+}
 function home() {
   const homeVisible=id=>catalog.homeSettings?.find(item=>item.id===id)?.visible!==false
   const hero=catalog.sitePhotos?.find(item=>item.id==='home-hero')
@@ -321,6 +330,7 @@ function home() {
     (homeVisible('tours')?homeTours():'')+(homeVisible('videos')?videoPlayerSection():'')+(homeVisible('quick-services')?'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.filter(([path])=>homeVisible(path.split('/')[0])).map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>':'')+
     (homeVisible('poojas')?'<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>':'')+(homeVisible('pandits')?panditProfiles():'')
   setupTourCarousel($('#home-tours'))
+  setupPanditCarousel($('#pandit-carousel'))
   setupVideoPlayer()
 }
 function poojas() {
@@ -411,6 +421,7 @@ function servicePage(kind,subpage,step) {
     (isAstro?'<p>'+link('Gochar and Sade Sati','astrology/gochar','secondary')+'</p>':'')+
     '<div class="grid">'+items.map(item=>'<article class="card info"><span class="feature-icon">'+icon(symbols[kind])+'</span><h3>'+escape(item.name)+'</h3>'+
     (item.description?'<p>'+escape(item.description)+'</p>':'')+(isAstro&&item.name==='Daily Panchang'?link('Open Panchang','panchang','secondary'):link('View details',kind+'/'+slug(item.name),'secondary'))+'</article>').join('')+'</div>'+(!isDaan&&!isAstro?panditProfiles():'')
+  setupPanditCarousel($('#pandit-carousel'))
 }
 const prayerTypes = [['mantra','Mantra'],['aarti','Aarti'],['chalisa','Chalisa']]
 function libraryTabs(active) {

@@ -29,6 +29,7 @@ const assets = Object.fromEntries(await Promise.all(Object.entries(files).map(as
   return [path,{type,encoded:bytes.toString('base64'),download:path.endsWith('.apk')}]
 })))
 const catalog=JSON.parse(await text('../../app/public/catalog.json'))
+catalog.blogs=JSON.parse(await text('../../app/data/demo-blogs.json'))
 const temples=(await text('../../app/temples.mjs')).replace(/^export /gm,'')
 const photos=(await text('../../app/temple-photos.mjs')).replace(/^export /gm,'')
 const devotional=(await text('../../app/devotional.mjs')).replace(/^import .*\r?\n/gm,'').replace(/^export /gm,'')
