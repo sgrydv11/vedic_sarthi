@@ -232,13 +232,16 @@ function tourPhoto(item) {
 function tourImage(image) {
   return image?'<img class="tour-image" src="'+escape(image.url)+'" alt="'+escape(image.alt)+'" width="735" height="490" loading="lazy">':''
 }
+function tourInclusions(item) {
+  return item.tour?.inclusions?.length?'<h4>Planned inclusions</h4><ul class="tour-highlights">'+item.tour.inclusions.map(point=>'<li>'+escape(point)+'</li>').join('')+'</ul>':''
+}
 function tourCards(repeatPhotos=false) {
   const tours=catalog.rituals.filter(item=>item.tour)
   const photos=tours.map(tourPhoto).filter(Boolean)
   return tours.map((item,index)=>{
     const image=tourPhoto(item)||(item.managedPhoto===undefined&&repeatPhotos&&photos.length?{...photos[index%photos.length],alt:''}:null)
     return '<article class="card info tour-card">'+tourImage(image)+'<p class="eyebrow">'+escape(item.tour.category+' · '+item.tour.duration)+'</p><h3>'+escape(item.name)+'</h3>'+
-    '<p>'+escape(item.place)+'</p><ul class="tour-highlights">'+item.tour.highlights.map(point=>'<li>'+escape(point)+'</li>').join('')+'</ul><div class="actions">'+link('View itinerary','poojas/'+item.id,'secondary')+
+    '<p>'+escape(item.place)+'</p><ul class="tour-highlights">'+item.tour.highlights.map(point=>'<li>'+escape(point)+'</li>').join('')+'</ul>'+tourInclusions(item)+'<div class="actions">'+link('View itinerary','poojas/'+item.id,'secondary')+
     link('Request tour','poojas/'+item.id+'/book','primary')+'</div></article>'
   }).join('')
 }
@@ -922,7 +925,7 @@ function templePhoto(temple,detail=false) {
     (detail?'<figcaption>'+externalTempleLink('Photo source',photo.source)+(photo.credit?' · '+escape(photo.credit):'')+
       (photo.licenseUrl?' · '+externalTempleLink(photo.license,photo.licenseUrl):' · '+escape(photo.license))+'</figcaption>':'')+'</figure>'
 }
-async function devotionalPage(page,version,subpage,step) {
+async function devotionalPage(page,version,subpage,step,routeParams=new URLSearchParams()) {
   const [title,description]=page==='chadhava'?['Chadhava','Request a temple offering in your name or pledge support for Gau Seva and other causes.']:devotionPages[page]
   main.innerHTML=heading('AVANTIKA',title,description)+'<p id="devotion-content">Loading…</p>'
   try {
@@ -980,19 +983,23 @@ async function devotionalPage(page,version,subpage,step) {
             (temple.reference?externalTempleLink('Official reference',temple.reference):temple.wiki?externalTempleLink('Temple reference','https://en.wikipedia.org/wiki/'+encodeURIComponent(temple.wiki.replaceAll(' ','_'))):'')+'</div></section></div>')
       } else {
         const states=[...new Set(devotion.temples.map(item=>item.state))].sort()
+        const cities=[...new Set(devotion.temples.map(item=>item.city))].sort()
+        const initialCity=routeParams.get('city')||''
         target.outerHTML='<div class="filters"><label>Search temples<input id="temple-search" placeholder="Name, city or deity"></label>'+
-          select('templeState','State or territory',[['','All states'],...states])+'</div><p id="temple-count" role="status"></p><div class="grid" id="temple-grid"></div>'
+          select('templeState','State or territory',[['','All states'],...states])+select('templeCity','City',[['','All cities'],...cities.map(city=>[city,city])])+'</div><p id="temple-count" role="status"></p><div class="grid" id="temple-grid"></div>'
         const filter=()=>{
           const query=$('#temple-search').value.trim().toLowerCase()
           const state=$('select[name=templeState]').value
-          const shown=devotion.temples.filter(item=>(!state||item.state===state)&&[item.name,item.city,item.deity,item.state].some(value=>value.toLowerCase().includes(query)))
+          const city=$('select[name=templeCity]').value
+          const shown=devotion.temples.filter(item=>(!state||item.state===state)&&(!city||item.city===city)&&[item.name,item.city,item.deity,item.state].some(value=>value.toLowerCase().includes(query)))
           $('#temple-count').textContent=shown.length+' '+(shown.length===1?'place':'places')
           $('#temple-grid').innerHTML=shown.map(item=>
             '<article class="card temple-card">'+templePhoto(item)+'<div class="info"><h3>'+escape(item.name)+'</h3><p class="eyebrow">'+escape(item.city+' · '+item.state)+'</p>'+
             '<p>'+escape(item.description)+'</p><div class="actions">'+link('View temple','temples/'+item.id,'secondary')+
             (item.rituals.length?link('Temple poojas','temples/'+item.id+'/poojas','secondary'):'')+'</div></div></article>').join('')||'<p>No temples match.</p>'
         }
-        $('#temple-search').oninput=$('select[name=templeState]').onchange=filter
+        if(cities.includes(initialCity))$('select[name=templeCity]').value=initialCity
+        $('#temple-search').oninput=$('select[name=templeState]').onchange=$('select[name=templeCity]').onchange=filter
         filter()
       }
     } else if (page==='chadhava') {
@@ -1238,10 +1245,11 @@ function bookingPage(crumbs,title,summary,kind,service,event,venue) {
 function stayPackages() {
   main.innerHTML=breadcrumbs([['Poojas','poojas'],['Ujjain stay packages']])+heading('PILGRIMAGE & HERITAGE','Tour packages','Compare itineraries and request a quote for your group.')+
     '<div class="grid">'+tourCards()+'</div><h2 class="section">Ujjain pooja and stay packages</h2>'+
-    '<section class="card info detail-body"><h2>Included in every package</h2><p>Pooja in Ujjain, one night in a room, two meals per guest, and darshan in Ujjain and Omkareshwar.</p><h3>Suggested itinerary</h3><ol class="steps"><li>Arrive in Ujjain, check in, attend the pooja and visit local temples as time allows.</li><li>Visit Omkareshwar for darshan and confirm your return or onward travel with the team.</li></ol><p>Temple access follows local schedules. The team confirms room arrangements, transfers, meal timing and pricing.</p></section>'+
+    '<section class="card info detail-body"><h2>Included in every package</h2><p>Pooja in Ujjain, a good 3-star or equivalent room, breakfast and dinner, plus darshan in Ujjain and Omkareshwar.</p><h3>Suggested itinerary</h3><ol class="steps"><li>Arrive in Ujjain, check in, and visit Mahakaleshwar and Mahakal Lok.</li><li>Continue to Harsiddhi Mata and Kaal Bhairav. Stop at Ram Ghat for the evening Kshipra aarti if time permits.</li><li>After breakfast on the next day, travel to Omkareshwar for Jyotirlinga darshan and discuss an optional Mamleshwar stop.</li></ol><p>Breakfast and dinner, room category, temple timing, transport and final pricing are confirmed by the team before booking.</p></section>'+ 
     '<div class="grid section">'+catalog.rituals.filter(item=>item.stayPackage).map(item=>
-      '<article class="card info">'+entryImage(item)+'<h3>'+escape(item.stayPackage.tier)+'</h3><p>'+escape(item.description)+'</p>'+
+      '<article class="card info">'+entryImage(item)+'<h3>'+escape(item.stayPackage.tier)+'</h3><p>'+escape(item.description)+'</p><ul class="tour-highlights"><li>'+escape(item.stayPackage.room)+'</li><li>'+escape(item.stayPackage.meals)+'</li><li>'+escape(item.stayPackage.service)+'</li></ul>'+ 
       link('Request '+escape(item.stayPackage.tier),'poojas/'+item.id+'/book','primary')+'</article>').join('')+'</div>'
+    +'<div class="section package-temples-cta"><a class="secondary" href="#temples?city=Ujjain">'+icon('pin')+' Explore Ujjain temples</a></div>'
 }
 function ritualDetail(id,step) {
   if(id==='packages'&&!step)return stayPackages()
@@ -1254,9 +1262,9 @@ function ritualDetail(id,step) {
     if(step)return bookingPage(chain,'Request '+ritual.name,summary,'pooja',ritual.id)
     main.innerHTML=breadcrumbs(chain)+heading(escape(ritual.tour.category),escape(ritual.name),escape(summary))+
       '<section class="card info detail-body">'+tourImage(tourPhoto(ritual))+'<p>'+escape(ritual.description)+'</p><h2>Suggested itinerary</h2><ol class="steps">'+
-      ritual.tour.itinerary.map(step=>'<li><strong>'+escape(step.title)+'</strong><p>'+escape(step.description)+'</p></li>').join('')+'</ol><h2>Quote on request</h2>'+
+      ritual.tour.itinerary.map(step=>'<li><strong>'+escape(step.title)+'</strong><p>'+escape(step.description)+'</p></li>').join('')+'</ol>'+tourInclusions(ritual)+'<h2>Quote on request</h2>'+ 
       '<p>Tell us your travel dates, group size and preferences. The team confirms availability, transport, room and meal inclusions, and price before you book.</p>'+
-      link('Request tour',route+'/book','primary')+'</section>'
+      '<div class="actions">'+link('Request tour',route+'/book','primary')+(ritual.place.includes('Ujjain')?'<a class="secondary" href="#temples?city=Ujjain">'+icon('pin')+' Explore Ujjain temples</a>':'')+'</div></section>'
     return
   }
   if(ritual.stayPackage){
@@ -1502,7 +1510,9 @@ function render() {
     submitForm(async values=>{({user}=await api('change-initial-password','POST',values))},()=>{location.hash='admin';render()},$('#change-initial-password'))
     return
   }
-  let [page,subpage,step,extra]=(location.hash.slice(1)||'home').split('/')
+  const [hashPath,hashQuery='']=(location.hash.slice(1)||'home').split('?')
+  const routeParams=new URLSearchParams(hashQuery)
+  let [page,subpage,step,extra]=hashPath.split('/')
   if (page==='daan'&&!extra) {
     subpage=subpage?'daan-'+subpage:undefined
     page='chadhava'
@@ -1534,7 +1544,7 @@ function render() {
   else if (page==='support') support()
   else if (page==='events') ritualEvents(version,subpage,step)
   else if (['store','cart','orders'].includes(page)) shop(page,version,subpage)
-  else if (['mandir','temples','chadhava','devotional','community'].includes(page)) devotionalPage(page,version,subpage,step)
+  else if (['mandir','temples','chadhava','devotional','community'].includes(page)) devotionalPage(page,version,subpage,step,routeParams)
   else main.innerHTML=heading('AVANTIKA','Page unavailable','Return home to find available services.')+link('Home','home')
 }
 main.addEventListener('click',event=>{

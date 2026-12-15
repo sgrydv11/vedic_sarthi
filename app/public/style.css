@@ -287,6 +287,8 @@ h1,h2,h3,p,.primary,.secondary,.hero-link,summary,.tabs a,.breadcrumbs li{overfl
 
 .tour-highlights{margin:0 0 1rem;padding-inline-start:1.25rem;line-height:1.45;color:var(--muted)}
 .tour-highlights li+li{margin-top:.32rem}
+.package-temples-cta{display:flex;justify-content:flex-end}
+.package-temples-cta a svg{width:18px;height:18px;margin-inline-end:7px}
 .video-section{scroll-margin-top:1rem}
 .video-carousel-controls{display:flex;gap:8px}
 .video-carousel-controls button{width:42px;height:42px;padding:0;font-size:1.5rem;line-height:1}

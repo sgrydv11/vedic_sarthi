@@ -1187,7 +1187,7 @@
       "place": "Ujjain and Omkareshwar, Madhya Pradesh",
       "category": "Ujjain stay packages",
       "fee": null,
-      "description": "Standard room. Shared pooja session and shared transfers.",
+      "description": "Good 3-star or equivalent room with breakfast and dinner. Shared pooja session and shared transfers; final hotel and availability are confirmed with your quote.",
       "locations": [
         {
           "city": "Ujjain",
@@ -1200,7 +1200,8 @@
       ],
       "stayPackage": {
         "tier": "General",
-        "room": "Standard room",
+        "room": "Good 3-star or equivalent room",
+        "meals": "Breakfast and dinner",
         "service": "Shared pooja session and shared transfers"
       }
     },
@@ -1210,7 +1211,7 @@
       "place": "Ujjain and Omkareshwar, Madhya Pradesh",
       "category": "Ujjain stay packages",
       "fee": null,
-      "description": "Upgraded room. Small-group pooja session and transfers.",
+      "description": "Comfortable 3-star or better room with breakfast and dinner. Small-group pooja session and transfers; final hotel and availability are confirmed with your quote.",
       "locations": [
         {
           "city": "Ujjain",
@@ -1223,7 +1224,8 @@
       ],
       "stayPackage": {
         "tier": "Semi-private",
-        "room": "Upgraded room",
+        "room": "Comfortable 3-star or better room",
+        "meals": "Breakfast and dinner",
         "service": "Small-group pooja session and transfers"
       }
     },
@@ -1233,7 +1235,7 @@
       "place": "Ujjain and Omkareshwar, Madhya Pradesh",
       "category": "Ujjain stay packages",
       "fee": null,
-      "description": "Premium room. Private pooja session and private transfers.",
+      "description": "Premium 3-star or higher room with breakfast and dinner. Private pooja session and private transfers; final hotel and availability are confirmed with your quote.",
       "locations": [
         {
           "city": "Ujjain",
@@ -1246,7 +1248,8 @@
       ],
       "stayPackage": {
         "tier": "Luxury",
-        "room": "Premium room",
+        "room": "Premium 3-star or higher room",
+        "meals": "Breakfast and dinner",
         "service": "Private pooja session and private transfers"
       }
     },
@@ -1256,7 +1259,7 @@
       "place": "Ujjain",
       "category": "Tour packages",
       "fee": null,
-      "description": "Mahakaleshwar, Mahakal Lok, Harsiddhi, Kaal Bhairav and Ram Ghat.",
+      "description": "Mahakaleshwar, Mahakal Lok, Harsiddhi Mata, Kaal Bhairav and Ram Ghat, with breakfast, dinner and a good 3-star or equivalent room available as package inclusions subject to confirmation.",
       "tour": {
         "duration": "1 day",
         "category": "Pilgrimage",
@@ -1281,7 +1284,13 @@
         "highlights": [
           "Mahakaleshwar and Mahakal Lok",
           "Harsiddhi Mata and Kaal Bhairav",
-          "Evening stop at Ram Ghat, time permitting"
+          "Evening stop at Ram Ghat, time permitting",
+          "Breakfast and dinner with a good 3-star or equivalent room"
+        ],
+        "inclusions": [
+          "Good 3-star or equivalent room, subject to availability",
+          "Breakfast and dinner",
+          "Local transfers for the listed Ujjain visits"
         ]
       }
     },
@@ -1291,7 +1300,7 @@
       "place": "Ujjain",
       "category": "Tour packages",
       "fee": null,
-      "description": "An overnight visit with time for Mahakaleshwar and other temples around Ujjain.",
+      "description": "An overnight Ujjain visit with Mahakaleshwar and nearby temples, a good 3-star or equivalent room, breakfast and dinner subject to confirmation.",
       "tour": {
         "duration": "2 days · 1 night",
         "category": "Pilgrimage",
@@ -1312,7 +1321,13 @@
         "highlights": [
           "Day 1 · Mahakaleshwar and Mahakal Lok",
           "Overnight stay, subject to the quote",
-          "Day 2 · Harsiddhi, Kaal Bhairav and Ram Ghat"
+          "Day 2 · Harsiddhi, Kaal Bhairav and Ram Ghat",
+          "Breakfast and dinner with a good 3-star or equivalent room"
+        ],
+        "inclusions": [
+          "Good 3-star or equivalent room for one night, subject to availability",
+          "Breakfast and dinner",
+          "Ujjain local transfers for the listed visits"
         ]
       }
     },
@@ -1322,18 +1337,18 @@
       "place": "Ujjain, Omkareshwar",
       "category": "Tour packages",
       "fee": null,
-      "description": "Two Jyotirlinga visits with an overnight stop in Ujjain.",
+      "description": "Two Jyotirlinga visits with an overnight Ujjain stay, breakfast, dinner and a good 3-star or equivalent room subject to confirmation.",
       "tour": {
         "duration": "2 days · 1 night",
         "category": "Pilgrimage",
         "itinerary": [
           {
             "title": "Day 1 · Mahakaleshwar and Ujjain",
-            "description": "Arrive in Ujjain and begin with Mahakaleshwar Jyotirlinga and Mahakal Lok. Visit Harsiddhi Mata or Kaal Bhairav if the first darshan leaves enough time. Overnight in Ujjain if included."
+            "description": "Arrive in Ujjain, check in to a good 3-star or equivalent room, and begin with Mahakaleshwar Jyotirlinga and Mahakal Lok. Visit Harsiddhi Mata and Kaal Bhairav if the first darshan leaves enough time. Dinner is included in the package plan."
           },
           {
             "title": "Day 2 · Omkareshwar and the Narmada",
-            "description": "Leave time for the road journey, then visit Omkareshwar Jyotirlinga. Discuss adding Mamleshwar and a riverside stop before deciding your return route and departure time."
+            "description": "Start after breakfast for the road journey to Omkareshwar Jyotirlinga. Discuss adding Mamleshwar and a riverside stop before deciding your return route and departure time."
           }
         ],
         "image": {
@@ -1343,7 +1358,13 @@
         "highlights": [
           "Day 1 · Mahakaleshwar darshan in Ujjain",
           "Day 2 · Omkareshwar Jyotirlinga on the Narmada",
-          "Optional Mamleshwar stop"
+          "Optional Mamleshwar stop",
+          "Breakfast and dinner with a good 3-star or equivalent room"
+        ],
+        "inclusions": [
+          "Good 3-star or equivalent room in Ujjain, subject to availability",
+          "Breakfast and dinner",
+          "Ujjain and Omkareshwar transfer planning"
         ]
       }
     },
