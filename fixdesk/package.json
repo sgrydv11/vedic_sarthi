@@ -1,0 +1,10 @@
+{
+  "name": "fixdesk",
+  "private": true,
+  "scripts": {
+    "server": "node server/src/index.js",
+    "server:test": "node --test server/test/*.test.js",
+    "client": "npm --prefix client start",
+    "build": "npm --prefix client run build"
+  }
+}

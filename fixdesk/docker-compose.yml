@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fixdesk
+      POSTGRES_PASSWORD: fixdesk
+      POSTGRES_DB: fixdesk
+    ports:
+      - "5432:5432"
+    volumes:
+      - fixdesk-postgres:/var/lib/postgresql/data
+volumes:
+  fixdesk-postgres:
