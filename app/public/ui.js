@@ -1261,7 +1261,8 @@ function stayPackages() {
     '<div class="grid section">'+catalog.rituals.filter(item=>item.stayPackage).map(item=>
       '<article class="card info">'+entryImage(item)+'<h3>'+escape(item.stayPackage.tier)+'</h3><p>'+escape(item.description)+'</p><ul class="tour-highlights"><li>'+escape(item.stayPackage.room)+'</li><li>'+escape(item.stayPackage.meals)+'</li><li>'+escape(item.stayPackage.service)+'</li></ul>'+ 
       link('Request '+escape(item.stayPackage.tier),'poojas/'+item.id+'/book','primary')+'</article>').join('')+'</div>'
-    +'<div class="section package-temples-cta"><a class="secondary" href="#temples?city=Ujjain">'+icon('pin')+' Explore Ujjain temples</a></div>'
+    +'<div class="section package-temples-cta"><a class="secondary" href="#temples?city=Ujjain">'+icon('pin')+' Explore Ujjain temples</a><a class="primary" href="#guide">'+icon('pin')+' Free travel guide & support</a></div>'+
+    '<section class="card info guide-package-callout"><p class="eyebrow">PLAN BEFORE YOU BOOK</p><h2>Choose your travel style</h2><p>Use our free guide to decide the best first stop, last stop, traffic buffer, food breaks and route between Ujjain and Omkareshwar.</p><div class="guide-package-modes"><span>Free self-plan</span><span>Budget-friendly</span><span>Comfortable</span></div></section>'
 }
 function ritualDetail(id,step) {
   if(id==='packages'&&!step)return stayPackages()
