@@ -30,8 +30,9 @@ const formatDate = date => new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',t
 const requestTimestamp = new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})
 const short = id => id.slice(0,8).toUpperCase()
 let user, catalog, googleSignIn
+let disposeVideoPlayer
 let noticeTimer
-const nav = [['home','Home','home'],['poojas','Poojas','diya'],['poojas/packages','Packages','luggage'],['guide','Free travel guide','pin'],['simhasth','Simhasth 2028','calendar'],['planner','Trip planner','luggage'],['map','Map & safety','pin'],['weather','Weather','sun'],['temples','Temples','pin'],['chadhava','Chadhava','heart'],['events','Events','calendar'],['panchang','Panchang','sun'],['astrology','Astrology','stars'],['library','Library','book'],['consult','Consult','chat'],['blogs','Blogs','list']]
+const nav = [['home','Home','home'],['poojas','Poojas','diya'],['poojas/packages','Packages','luggage'],['guide','Free travel guide','pin'],['simhasth','Simhasth 2028','calendar'],['planner','Trip planner','luggage'],['map','Map & safety','pin'],['live-darshan','Live darshan','play'],['weather','Weather','sun'],['temples','Temples','pin'],['chadhava','Chadhava','heart'],['events','Events','calendar'],['panchang','Panchang','sun'],['astrology','Astrology','stars'],['library','Library','book'],['consult','Consult','chat'],['blogs','Blogs','list']]
 const names = {chadhava:'Chadhava',store:'Shop request',pooja:'Pooja',daan:'Daan',astrology:'Astrology',consultation:'Consultation',support:'Support'}
 const symbols = {mandir:'diya',temples:'pin',chadhava:'heart',devotional:'book',community:'chat',store:'list',poojas:'diya',panchang:'calendar',astrology:'stars',library:'book',daan:'heart',consult:'chat',jaap:'mala',requests:'list'}
 const paths = {
@@ -251,29 +252,146 @@ function homeTours() {
     '<div class="tour-carousel" id="home-tours" tabindex="0" aria-label="Tour packages carousel">'+tourCards(true)+'</div></section>'
 }
 function videoPlayerSection() {
-  return '<section class="section video-section" aria-labelledby="video-heading"><div class="tour-heading-row"><div><p class="eyebrow">DARSHAN AND GUIDES</p><h2 id="video-heading">Watch a video</h2></div><div class="video-carousel-controls"><button class="secondary" type="button" id="video-prev" aria-label="Previous video">‹</button><button class="secondary" type="button" id="video-next" aria-label="Next video">›</button></div></div>'+
+  return '<section class="section video-section" aria-labelledby="video-heading"><div class="tour-heading-row"><div><p class="eyebrow">DARSHAN AND GUIDES</p><h2 id="video-heading">Live darshan</h2></div><div class="video-carousel-controls"><button class="secondary" type="button" id="video-prev" aria-label="Previous video">‹</button><button class="secondary" type="button" id="video-next" aria-label="Next video">›</button></div></div>'+
     '<form class="video-loader" id="video-loader"><label class="video-url"><span>Video URL</span><input name="url" type="url" required placeholder="YouTube, Vimeo, MP4, WebM, OGG or M3U8" autocomplete="url"></label><button class="primary" type="submit">Play</button></form>'+
     '<p class="video-help">Paste a public video link. YouTube, Vimeo, direct video files, and HLS live streams are supported.</p>'+
-    '<div class="video-stage card" id="video-stage"><div class="video-empty"><span class="feature-icon">'+icon('play')+'</span><p>Load a video to start watching.</p></div></div><p class="video-error" id="video-error" role="alert"></p>'+
+    '<div class="video-stage card" id="video-stage"><div class="video-empty"><span class="feature-icon">'+icon('play')+'</span><strong>Shri Mahakaleshwar, Ujjain</strong><button class="primary" id="watch-darshan" type="button">Watch temple broadcast</button></div></div><div class="video-sources"><a href="https://www.shrimahakaleshwar.mp.gov.in/live-darshan" target="_blank" rel="noopener" class="secondary">Official temple darshan page</a><span id="video-source"></span></div><p class="video-error" id="video-error" role="alert"></p>'+
     '<div class="video-carousel" id="video-carousel" aria-label="Loaded videos"><p class="video-empty-list">Your loaded videos will appear here.</p></div></section>'
 }
 function setupVideoPlayer() {
   const form=$('#video-loader'), stage=$('#video-stage'), error=$('#video-error'), track=$('#video-carousel')
   if(!form||!stage||!track)return
-  const featured='https://www.youtube.com/watch?v=SIUvAEDg9ug'
-  const items=(catalog.videos?.length?catalog.videos:[{id:'featured-1',title:'Ujjain darshan live',url:featured,kind:'youtube',description:'Featured darshan video'},{id:'featured-2',title:'Mahakal darshan live',url:featured,kind:'youtube',description:'Featured darshan video'},{id:'featured-3',title:'Temple guide live',url:featured,kind:'youtube',description:'Featured darshan video'}]).map(item=>({...item,kind:item.kind||'youtube'}))
-  let active=-1, hls, scriptPromise
-  const setError=message=>{error.textContent=message;error.hidden=!message}
-  const youtubeId=url=>{try{const parsed=new URL(url),host=parsed.hostname.replace(/^www\./,'');if(host==='youtu.be')return parsed.pathname.slice(1).split('/')[0];if(host==='youtube.com'||host==='m.youtube.com')return parsed.searchParams.get('v')||parsed.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1]}catch{}return null}
-  const vimeoId=url=>{try{const match=new URL(url).pathname.match(/\/video\/(\d+)|\/(\d{6,12})(?:$|\/)/);return match?(match[1]||match[2]):null}catch{return null}}
-  const classify=url=>{const youtube=youtubeId(url);if(youtube)return {kind:'youtube',id:youtube};const vimeo=/^https?:\/\/(?:www\.)?vimeo\.com\//i.test(url)?vimeoId(url):null;if(vimeo)return {kind:'vimeo',id:vimeo};try{const pathname=new URL(url).pathname.toLowerCase();if(pathname.endsWith('.m3u8'))return {kind:'hls'};if(/\.(mp4|webm|ogg)$/.test(pathname))return {kind:'file'};if(/\.(mp4|webm|ogg)(?:$|\?)/.test(url.toLowerCase()))return {kind:'file'}}catch{}return null}
-  const loadHlsScript=()=>{if(window.Hls)return Promise.resolve();if(scriptPromise)return scriptPromise;scriptPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('The live stream player could not load.'));document.head.append(script)});return scriptPromise}
-  const card=({url,title,kind,mode,description},index)=>'<button type="button" class="video-card '+(index===active?'selected':'')+'" data-video-index="'+index+'"><span class="video-card-icon">'+icon(kind==='youtube'||kind==='vimeo'||mode==='embed'?'play':'video')+'</span><span><strong>'+escape(title||url)+'</strong><small>'+escape(mode==='embed'?'EMBED':kind.toUpperCase())+(description?' · '+escape(description):'')+'</small></span></button>'
-  const drawCards=()=>{track.innerHTML=items.length?items.map(card).join(''):'<p class="video-empty-list">Your loaded videos will appear here.</p>';for(const button of track.querySelectorAll('[data-video-index]'))button.onclick=()=>play(Number(button.dataset.videoIndex))}
-  const play=async index=>{const item=items[index];if(!item)return;active=index;setError('');drawCards();if(hls){hls.destroy();hls=null}stage.innerHTML='';const type=classify(item.url);try{if(type.kind==='youtube'||type.kind==='vimeo'){const iframe=document.createElement('iframe');iframe.title=item.title||'Video player';iframe.loading='eager';iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';iframe.allowFullscreen=true;iframe.src=type.kind==='youtube'?'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(type.id)+'?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1':'https://player.vimeo.com/video/'+encodeURIComponent(type.id)+'?autoplay=1&muted=1';stage.append(iframe);if(type.kind==='youtube'){const note=document.createElement('div');note.className='youtube-fallback';note.innerHTML='<span>If YouTube blocks this video in an embed, open the public player:</span><a href="https://www.youtube.com/watch?v='+encodeURIComponent(type.id)+'" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>';stage.append(note)}return}const video=document.createElement('video');video.controls=true;video.autoplay=true;video.muted=true;video.playsInline=true;video.onerror=()=>setError('This video could not be played. Check that the link is public and valid.');stage.append(video);if(type.kind==='hls'){await loadHlsScript();if(window.Hls&&window.Hls.isSupported()){hls=new window.Hls();hls.on(window.Hls.Events.ERROR,(_event,data)=>{if(data.fatal)setError('The live stream failed to load. Try another stream link.')});hls.loadSource(item.url);hls.attachMedia(video)}else if(video.canPlayType('application/vnd.apple.mpegurl'))video.src=item.url;else throw new Error('HLS is not supported in this browser.')}else{video.src=item.url;await video.play().catch(()=>{})}}catch(problem){stage.innerHTML='<div class="video-empty">'+icon('video')+'<p>Unable to load this video.</p></div>';setError(problem.message||'This video link is unsupported.')}}
-  form.onsubmit=event=>{event.preventDefault();const url=form.elements.url.value.trim();const type=classify(url);if(!type){setError('Enter a valid YouTube, Vimeo, MP4, WebM, OGG, or M3U8 URL.');return}const title=type.kind==='youtube'?'YouTube video':type.kind==='vimeo'?'Vimeo video':type.kind==='hls'?'Live HLS stream':'Direct video';const existing=items.findIndex(item=>item.url===url);active=existing>=0?existing:items.push({url,title,kind:type.kind})-1;form.reset();play(active)}
-  $('#video-prev').onclick=()=>items.length&&play((active-1+items.length)%items.length);$('#video-next').onclick=()=>items.length&&play((active+1)%items.length)
-  drawCards();if(items.length)play(0)
+  const channel='UCEUuwXHmHckwmdANSy4c7Sw'
+  const official={title:'Mahakaleshwar live darshan',kind:'youtube',url:'https://www.youtube.com/embed/live_stream?channel='+channel}
+  const items=[official,...(catalog.videos||[])]
+  let active=-1,hls,player,revision=0
+  const fallback=$('#video-source')
+  const setError=message=>{error.textContent=message}
+  const stop=()=>{
+    revision++
+    if(hls){hls.destroy();hls=null}
+    if(player){player.destroy();player=null}
+    stage.replaceChildren()
+  }
+  disposeVideoPlayer=stop
+  const draw=()=>{
+    track.innerHTML=items.map((item,index)=>'<button type="button" class="video-card" data-index="'+index+'" aria-pressed="'+(index===active)+'"><span class="video-card-icon">'+icon('play')+'</span><strong>'+escape(item.title)+'</strong></button>').join('')
+    for(const id of ['video-prev','video-next'])$('#'+id).hidden=items.length<2
+  }
+  const play=async index=>{
+    stop()
+    const current=revision,item=items[index]
+    const valid=()=>current===revision&&stage.isConnected
+    active=index;draw();setError('')
+    fallback.replaceChildren()
+    const source=parseVideoSource(item.url)
+    if(!source){setError('This video address is unsupported. Choose another video.');return}
+    if(source.embed){
+      const frame=document.createElement('iframe')
+      frame.title=item.title;frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture'
+      frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin'
+      const embed=new URL(source.embed)
+      embed.searchParams.set('autoplay','1')
+      if(source.kind==='youtube'){
+        embed.searchParams.set('playsinline','1')
+        embed.searchParams.set('enablejsapi','1')
+        embed.searchParams.set('origin',location.origin)
+      }
+      frame.src=embed.href
+      stage.append(frame)
+      const link=document.createElement('a')
+      link.href=source.watch;link.textContent=source.kind==='youtube'?'Open on YouTube':'Open on Vimeo'
+      link.className='secondary';link.rel='noopener';link.target='_blank';fallback.append(link)
+      if(source.kind==='youtube'){
+        try{
+          await youtubeReady()
+          if(valid())player=new YT.Player(frame,{events:{onError:event=>{
+            if(valid())setError(event.data===153?'YouTube could not identify this player. Open on YouTube to continue.':
+              [101,150].includes(event.data)?'The broadcaster allows this video on YouTube only.':
+              'This broadcast is unavailable. Check the temple page or choose another video.')
+          }}})
+        }catch{/* The native iframe retains its controls and the provider link. */}
+      }
+      return
+    }
+    const video=document.createElement('video')
+    video.controls=true;video.playsInline=true;video.autoplay=true
+    video.onerror=()=>{if(valid())setError('Playback failed. Check the video address or choose another stream.')}
+    stage.append(video)
+    try{
+      if(source.kind==='hls'&&!video.canPlayType('application/vnd.apple.mpegurl')){
+        if(!window.Hls)await loadPlayerScript('https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js')
+        if(!valid())return
+        if(!window.Hls?.isSupported())throw new Error('This browser cannot play this live stream.')
+        hls=new Hls()
+        hls.on(Hls.Events.ERROR,(_event,data)=>{
+          if(data.fatal&&valid()){hls.destroy();hls=null;setError('The live stream stopped. Select it again to retry.')}
+        })
+        hls.loadSource(source.url);hls.attachMedia(video)
+      }else video.src=source.url
+    }catch(problem){if(valid())setError(problem.message)}
+  }
+  track.onclick=event=>{
+    const button=event.target.closest('button[data-index]')
+    if(button)play(Number(button.dataset.index))
+  }
+  form.onsubmit=event=>{
+    event.preventDefault()
+    const url=form.elements.url.value.trim(),source=parseVideoSource(url)
+    if(!source){setError('Enter a public HTTPS YouTube, Vimeo, MP4, WebM, OGG or M3U8 link.');return}
+    let index=items.findIndex(item=>item.url===url)
+    if(index<0)index=items.push({url,title:source.kind==='youtube'?'YouTube video':source.kind==='vimeo'?'Vimeo video':source.kind==='hls'?'Live stream':'Video file'})-1
+    form.reset();play(index)
+  }
+  $('#video-prev').onclick=()=>play((Math.max(0,active)-1+items.length)%items.length)
+  $('#video-next').onclick=()=>play((active+1)%items.length)
+  $('#watch-darshan').onclick=()=>play(0)
+  draw()
+}
+const playerScripts=new Map()
+function loadPlayerScript(url){
+  if(!playerScripts.has(url)){
+    const script=document.createElement('script')
+    const loaded=new Promise((resolve,reject)=>{
+      script.onload=resolve
+      script.onerror=()=>{script.remove();playerScripts.delete(url);reject(new Error('The video player could not load. Please retry.'))}
+    })
+    playerScripts.set(url,loaded);script.src=url;document.head.append(script)
+  }
+  return playerScripts.get(url)
+}
+function youtubeReady(){
+  if(window.YT?.Player)return Promise.resolve()
+  return loadPlayerScript('https://www.youtube.com/iframe_api').then(()=>new Promise((resolve,reject)=>{
+    if(window.YT?.Player)return resolve()
+    const started=Date.now()
+    const timer=setInterval(()=>{
+      if(window.YT?.Player){clearInterval(timer);resolve()}
+      else if(Date.now()-started>5000){clearInterval(timer);reject(new Error('YouTube API unavailable'))}
+    },100)
+  }))
+}
+function parseVideoSource(input){
+  let url
+  try{url=new URL(input)}catch{return null}
+  if(url.protocol!=='https:'||url.username||url.password)return null
+  const host=url.hostname.replace(/^www\./,''),path=url.pathname
+  if(['youtu.be','youtube.com','m.youtube.com','youtube-nocookie.com'].includes(host)){
+    const channel=url.searchParams.get('channel')
+    if(path==='/embed/live_stream'&&/^UC[\w-]{22}$/.test(channel||''))return {
+      kind:'youtube',embed:'https://www.youtube-nocookie.com/embed/live_stream?channel='+channel,watch:'https://www.youtube.com/channel/'+channel+'/live'}
+    const id=host==='youtu.be'?path.slice(1):path==='/watch'?url.searchParams.get('v'):path.match(/^\/(?:embed|live|shorts)\/([\w-]+)\/?$/)?.[1]
+    return /^[\w-]{11}$/.test(id||'')?{kind:'youtube',embed:'https://www.youtube-nocookie.com/embed/'+id,watch:'https://www.youtube.com/watch?v='+id}:null
+  }
+  if(['vimeo.com','player.vimeo.com'].includes(host)){
+    const match=path.match(/^\/(?:video\/)?(\d+)\/?(?:([a-zA-Z0-9]+)\/?)?$/)
+    if(!match)return null
+    const hash=url.searchParams.get('h')||match[2]
+    return {kind:'vimeo',embed:'https://player.vimeo.com/video/'+match[1]+(hash?'?h='+encodeURIComponent(hash):''),watch:url.href}
+  }
+  if(/\.m3u8$/i.test(path))return {kind:'hls',url:url.href}
+  if(/\.(mp4|webm|ogg)$/i.test(path))return {kind:'file',url:url.href}
+  return null
 }
 function setupTourCarousel(track) {
   if(!track)return
@@ -498,26 +616,32 @@ function prayerLibrary(category, article) {
   }
   main.innerHTML=heading('DEVOTIONAL LIBRARY',label,'')+libraryTabs(category)+prayerLanguage(hindi)+
     '<label class="prayer-search">Search '+label+'<input id="prayer-search" type="search" placeholder="Search by title"></label>'+
-    (category==='aarti'&&entries.some(item=>!item.verses?.length)?'<details class="festival-entry"><summary>Aartis awaiting complete lyrics · '+entries.filter(item=>!item.verses?.length).length+'</summary><ul>'+
-      entries.filter(item=>!item.verses?.length).map(item=>'<li>'+link(escape(item.title),path+'/'+item.id,'breadcrumb-link')+'</li>').join('')+'</ul></details>':'')+
-    (category==='aarti'?select('aartiType','Composition',['All aartis','Traditional texts','Original Avantika compositions','Guides awaiting text']):'')+
-    '<p id="prayer-count" role="status"></p><div id="prayer-list" class="grid"></div>'
+    '<p id="prayer-count" role="status"></p><div id="prayer-list" class="grid"></div>'+
+    (category==='aarti'&&entries.some(item=>!item.verses?.length)?'<details class="festival-entry" id="missing-aarti"><summary>Aarti texts not found in the library · '+entries.filter(item=>!item.verses?.length).length+'</summary><ul>'+
+      entries.filter(item=>!item.verses?.length).sort((a,b)=>a.title.localeCompare(b.title)).map(item=>'<li data-search="'+escape([item.title,item.hindi,item.id].filter(Boolean).join(' ').normalize('NFKC').toLowerCase())+'">'+link(escape(item.title),path+'/'+item.id,'breadcrumb-link')+'</li>').join('')+'</ul></details>':'')
   const search=$('#prayer-search')
-  const aartiType=$('[name=aartiType]')
   const show=()=>{
     const query=search.value.normalize('NFKC').toLowerCase().trim()
     const original=$('#prayer-language').value==='hi'
     const matches=entries.filter(item=>
-      (!aartiType||aartiType.value==='All aartis'||aartiType.value===(!item.verses?.length?'Guides awaiting text':item.composition==='original'?'Original Avantika compositions':'Traditional texts'))&&
+      (category!=='aarti'||item.verses?.length)&&
       [item.title,item.hindi,item.id].filter(Boolean).some(value=>value.normalize('NFKC').toLowerCase().includes(query)))
-    $('#prayer-count').textContent=matches.length+' '+(matches.length===1?'entry':'entries')
+    $('#prayer-count').textContent=matches.length+(category==='aarti'?' available to read':' '+(matches.length===1?'entry':'entries'))
+    const pending=$('#missing-aarti')
+    if(pending){
+      const rows=[...pending.querySelectorAll('li')]
+      for(const row of rows)row.hidden=!row.dataset.search.includes(query)
+      const count=rows.filter(row=>!row.hidden).length
+      pending.hidden=count===0
+      pending.querySelector('summary').textContent='Aarti texts not found in the library · '+count
+      pending.open=Boolean(query&&count)
+    }
     $('#prayer-list').innerHTML=matches.length?matches.map(item=>
       '<article class="card info"><h3>'+escape(original&&item.hindi?item.hindi:item.title)+'</h3>'+
       (item.hindi?'<p lang="'+(original?'en':'hi')+'">'+escape(original?item.title:item.hindi)+'</p>':'')+
-      link('Read '+label,path+'/'+item.id,'secondary')+'</article>').join(''):'<p>No entries match your search.</p>'
+      link('Read '+label,path+'/'+item.id,'secondary')+'</article>').join(''):(pending&&!pending.hidden?'':'<p>No entries match your search.</p>')
   }
   search.addEventListener('input',show)
-  aartiType?.addEventListener('change',show)
   wireLanguage(show)
   show()
 }
@@ -1621,6 +1745,8 @@ function travelChecklist() {
   const update=()=>{const checked=[...main.querySelectorAll('[data-check]:checked')].map(input=>input.dataset.check);localWrite('travel-checklist',checked);$('#travel-progress').textContent=checked.length+' items ready';};main.querySelectorAll('[data-check]').forEach(input=>input.onchange=update);$('#clear-travel-checklist').onclick=()=>{localWrite('travel-checklist',[]);main.querySelectorAll('[data-check]').forEach(input=>{input.checked=false});update()};update()
 }
 function render() {
+  disposeVideoPlayer?.()
+  disposeVideoPlayer=null
   const version=++renderNumber
   helpAgent.hidden=Boolean(user?.passwordChangeNeeded)
   if(user?.passwordChangeNeeded){
@@ -1658,6 +1784,7 @@ function render() {
   else if (page==='poojas') subpage?ritualDetail(subpage,step):poojas()
   else if (page==='panchang') panchang(version,subpage,step)
   else if (['astrology','consult'].includes(page)) servicePage(page,subpage,step)
+  else if (page==='live-darshan'){main.innerHTML=videoPlayerSection();setupVideoPlayer()}
   else if (page==='library') library(subpage,step,extra)
   else if (page==='blogs') step?missingPage('blogs','All posts'):blogsPage(version,subpage)
   else if (page==='jaap') jaap()

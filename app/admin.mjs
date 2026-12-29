@@ -35,8 +35,13 @@ export async function managedCatalog(db,base,baseTopics){
     for(const row of records)if(row.section===section)index.set(row.id,JSON.parse(row.payload))
     return [...index.values()].map(item=>withPhoto(section,item))
   }
+  const prayers=items('library',base.prayers).map(item=>{
+    if(item.category!=='aarti'||item.composition!=='original')return item
+    const {composition,verses,...guide}=item
+    return guide
+  })
   const rituals=items('poojas',items('tours',items('stays',base.rituals)))
-  return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers),videos:items('videos',base.videos||[]),homeSettings:items('home',homeEntries),sitePhotos:items('site',sitePhotoEntries)},
+  return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers,videos:items('videos',base.videos||[]),homeSettings:items('home',homeEntries),sitePhotos:items('site',sitePhotoEntries)},
     topics:{...baseTopics,temples:items('temples',baseTopics.temples)},withPhoto,
     blogs:items('blogs',base.blogs||[]).filter(post=>post.status!=='deleted').sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''))}
 }

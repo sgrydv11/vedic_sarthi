@@ -36,6 +36,14 @@ test('hosted bundle uses the migrated database and serves the companion release'
   const catalog=await (await get('/api/catalog')).json()
   assert.ok(catalog.companion)
   assert.ok(catalog.blogs.length)
+  const aartis=catalog.prayers.filter(item=>item.category==='aarti')
+  assert.equal(aartis.filter(item=>item.verses?.length).length,2)
+  assert.equal(aartis.filter(item=>!item.verses?.length).length,79)
+  assert.ok(aartis.every(item=>item.composition!=='original'))
+  const legacy={id:'ganesh-aarti',title:'Ganesh Aarti',category:'aarti',composition:'original',verses:['Removed test text']}
+  db.prepare('INSERT INTO managed_catalog VALUES (?,?,?,?,?)').run('library',legacy.id,JSON.stringify(legacy),'staff','2026-12-30')
+  const legacyCatalog=await (await get('/api/catalog')).json()
+  assert.equal(legacyCatalog.prayers.find(item=>item.id===legacy.id).verses,undefined)
   const credentials={email:'worker-test@example.test',password:'worker-test-password'}
   await post('register',{...credentials,name:'QA'})
   const login=await post('login',credentials)

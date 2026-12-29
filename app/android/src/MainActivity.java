@@ -200,6 +200,11 @@ public final class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
             if (url.toString().startsWith(origin + "/")) return false;
+            if (!request.isForMainFrame()) {
+                String host = url.getHost();
+                return !("https".equals(url.getScheme()) && ("www.youtube-nocookie.com".equals(host)
+                    || "www.youtube.com".equals(host) || "player.vimeo.com".equals(host)));
+            }
             if (request.hasGesture() && "https".equals(url.getScheme())) {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, url));
