@@ -1,11 +1,12 @@
 param(
   [string]$SdkRoot = $env:ANDROID_HOME,
+  [string]$ToolsCachePath = (Join-Path $PSScriptRoot '.tools'),
   [string]$JavaHome = 'C:/Program Files/Android/Android Studio/jbr'
 )
 
 $ErrorActionPreference = 'Stop'
 $project = $PSScriptRoot
-$toolsCache = Join-Path $project '.tools'
+$toolsCache = $ToolsCachePath
 $work = Join-Path $project 'build'
 $apk = Join-Path $project 'Avantika.apk'
 
@@ -30,7 +31,7 @@ foreach ($directory in @($work, "$work/classes", "$work/dex", "$work/assets/web"
   New-Item -ItemType Directory -Force -Path $directory | Out-Null
 }
 
-foreach ($file in @('index.html','ui.js','style.css','catalog.json','library-gita.json','india-birthplaces.json','india-birthplaces-source.txt','panchang.js','panchang-engine.js','panchang-licenses.txt','jyotish.js','jyotish-engine.js','jyotish-licenses.txt','hero.webp','pandit-arvind.jpg','pandit-madhav.jpg','tour-ujjain-darshan.jpg','tour-ujjain-overnight.jpg','tour-ujjain-omkareshwar.jpg')) {
+foreach ($file in @('index.html','ui.js','style.css','catalog.json','ujjain-companion.json','library-gita.json','india-birthplaces.json','india-birthplaces-source.txt','panchang.js','panchang-engine.js','panchang-licenses.txt','jyotish.js','jyotish-engine.js','jyotish-licenses.txt','hero.webp','pandit-arvind.jpg','pandit-madhav.jpg','tour-ujjain-darshan.jpg','tour-ujjain-overnight.jpg','tour-ujjain-omkareshwar.jpg')) {
   Copy-Item -LiteralPath (Join-Path $project "../public/$file") -Destination "$work/assets/web"
 }
 $manifest = Join-Path $project 'AndroidManifest.xml'

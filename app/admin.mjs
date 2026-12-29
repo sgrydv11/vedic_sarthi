@@ -24,7 +24,7 @@ export const staffCatalogFields={
   blogs:[['title','Title'],['category','Category',Object.entries(blogCategories)],['credit','Author, reviewer or publication'],['body','Article or review','textarea'],['source','Source link (optional)','url'],['status','Visibility',[['draft','Draft'],['published','Published']]]]
 }
 export async function managedCatalog(db,base,baseTopics){
-  const records=await db.prepare("SELECT section,id,CASE WHEN section LIKE 'photo:%' AND payload<>'{}' THEN 'true' ELSE payload END AS payload FROM managed_catalog").all()
+  const records=await db.prepare("SELECT section,id,CASE WHEN section LIKE 'photo:%' AND payload<>'{}' THEN 'true' ELSE payload END AS payload FROM managed_catalog WHERE section <> 'lost-found'").all()
   const photos=new Map(records.filter(row=>row.section.startsWith('photo:')).map(row=>[row.section.slice(6)+'/'+row.id,row.payload==='true']))
   const withPhoto=(section,item)=>{
     const key=section+'/'+item.id
@@ -38,7 +38,7 @@ export async function managedCatalog(db,base,baseTopics){
   const rituals=items('poojas',items('tours',items('stays',base.rituals)))
   return {catalog:{...base,rituals,pandits:items('pandits',base.pandits||[]),prayers:items('library',base.prayers),videos:items('videos',base.videos||[]),homeSettings:items('home',homeEntries),sitePhotos:items('site',sitePhotoEntries)},
     topics:{...baseTopics,temples:items('temples',baseTopics.temples)},withPhoto,
-    blogs:items('blogs',base.blogs||[]).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''))}
+    blogs:items('blogs',base.blogs||[]).filter(post=>post.status!=='deleted').sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''))}
 }
 export function staffContent(section,input,old,id,field,fail){
   const value=(key,max=180,required=true)=>field(input,key,max,required)

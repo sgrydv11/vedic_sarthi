@@ -1,0 +1,64 @@
+{
+  "simhasth": {
+    "title": "Simhasth 2028 Ujjain Yatra",
+    "start": "2028-03-27",
+    "end": "2028-05-27",
+    "nextSnan": "2028-04-09",
+    "notice": "Simhasth dates and bathing times must be reconfirmed from the official calendar before travel.",
+    "hiTitle": "सिंहस्थ 2028 उज्जैन यात्रा",
+    "hiNotice": "यात्रा से पहले सिंहस्थ की तिथियां और स्नान समय आधिकारिक कैलेंडर से दोबारा जांचें।"
+  },
+  "snan": [
+    {"date":"2028-03-27","type":"Parv Snan","title":"Opening Parv Snan","hiTitle":"प्रारंभिक पर्व स्नान","tithi":"Chaitra Shukla Pratipada · Hindu New Year","hiTithi":"चैत्र शुक्ल प्रतिपदा · हिन्दू नववर्ष","ghat":"Shipra ghats","importance":"The mela opens with a new-year sankalp and the beginning of Chaitra Navratri."},
+    {"date":"2028-04-04","type":"Parv Snan","title":"Ram Navami Parv Snan","hiTitle":"राम नवमी पर्व स्नान","tithi":"Chaitra Shukla Navami","hiTithi":"चैत्र शुक्ल नवमी","ghat":"Ram Ghat","importance":"A sacred bathing day connected with Shri Ram and the close of Navratri."},
+    {"date":"2028-04-09","type":"Amrit Snan","title":"First Amrit Snan","hiTitle":"प्रथम अमृत स्नान","tithi":"Chaitra Purnima · Hanuman Janmotsav","hiTithi":"चैत्र पूर्णिमा · हनुमान जन्मोत्सव","ghat":"Shipra ghats","importance":"The first major royal bathing day; confirm the official bathing window before booking."},
+    {"date":"2028-04-14","type":"Parv Snan","title":"Mesh Sankranti Parv Snan","hiTitle":"मेष संक्रांति पर्व स्नान","tithi":"Vaishakh Krishna Panchami","hiTithi":"वैशाख कृष्ण पंचमी","ghat":"Shipra ghats","importance":"A solar transition observance and a traditional bathing day."},
+    {"date":"2028-04-23","type":"Amrit Snan","title":"Second Amrit Snan","hiTitle":"द्वितीय अमृत स्नान","tithi":"Vaishakh Shukla Shashthi","hiTithi":"वैशाख शुक्ल षष्ठी","ghat":"Shipra ghats","importance":"One of the three principal Amrit Snans; crowd and route controls are expected."},
+    {"date":"2028-05-08","type":"Amrit Snan","title":"Third Amrit Snan","hiTitle":"तृतीय अमृत स्नान","tithi":"Vaishakh Shukla Ekadashi","hiTithi":"वैशाख शुक्ल एकादशी","ghat":"Shipra ghats","importance":"The final principal Amrit Snan of the announced calendar."},
+    {"date":"2028-05-27","type":"Parv Snan","title":"Closing Parv Snan","hiTitle":"समापन पर्व स्नान","tithi":"Jyeshtha Shukla Ekadashi","hiTithi":"ज्येष्ठ शुक्ल एकादशी","ghat":"Shipra ghats","importance":"The closing bathing observance and a final opportunity for a yatra sankalp."}
+  ],
+  "itineraries": [
+    {"id":"one-day","title":"Ujjain in 1 day","hiTitle":"उज्जैन एक दिन में","summary":"Mahakal, Harsiddhi, Mahakal Lok and the evening Shipra aarti.","days":[{"title":"Mahakal and Shipra","stops":["Early morning Mahakaleshwar darshan (Bhasma Aarti requires official advance booking)","Bade Ganesh Temple and Mahakal Lok corridor","Harsiddhi Mata Temple and a rest/meal break","Evening Ram Ghat and Shipra aarti, time permitting"]}]},
+    {"id":"two-day","title":"Ujjain in 2 days","hiTitle":"उज्जैन दो दिन में","summary":"A relaxed temple circuit with a second day for nearby sacred places.","days":[{"title":"Mahakal circuit","stops":["Mahakaleshwar and Mahakal Lok","Bade Ganesh and Harsiddhi Mata","Ram Ghat at sunset"]},{"title":"Nearby traditions","stops":["Kal Bhairav Temple","Mangalnath Temple and Mangal pooja enquiry","Sandipani Ashram or Vedh Shala","Optional Shipra riverfront break"]}]},
+    {"id":"three-day","title":"Ujjain and Omkareshwar in 3 days","hiTitle":"उज्जैन और ओंकारेश्वर तीन दिन में","summary":"Two days in Ujjain followed by an Omkareshwar Jyotirlinga day trip.","days":[{"title":"Ujjain essentials","stops":["Mahakaleshwar, Mahakal Lok and Bade Ganesh","Harsiddhi Mata and Kal Bhairav","Evening Ram Ghat aarti"]},{"title":"Ujjain depth","stops":["Mangalnath, Sandipani Ashram and Chintaman Ganesh","Local market and sattvik food break","Keep a heat/crowd buffer before the next day"]},{"title":"Omkareshwar","stops":["Early departure with a confirmed cab","Omkareshwar Jyotirlinga and Mamleshwar","Narmada ghat and return to Ujjain or onward stay"]}]}
+  ],
+  "guides": [
+    {"id":"reach-ujjain","title":"How to reach Ujjain","hiTitle":"उज्जैन कैसे पहुंचें","summary":"Train, road and airport options with practical arrival advice.","body":"Ujjain Junction is the central rail arrival point. Indore airport is the nearest major airport, around 55 km away. Confirm your last-mile cab, station pickup and hotel check-in before travelling on a major snan date."},
+    {"id":"bhasma-aarti","title":"Mahakal darshan and Bhasma Aarti booking","hiTitle":"महाकाल दर्शन और भस्म आरती बुकिंग","summary":"What to check before attempting a temple booking.","body":"Bhasma Aarti requires the temple's official booking process and identity rules. Do not buy a pass from an unverified intermediary. Keep a backup darshan plan and check the temple's latest timings before leaving."},
+    {"id":"safety-packing","title":"Heat, crowds and packing","hiTitle":"गर्मी, भीड़ और यात्रा सामान","summary":"A practical family checklist for crowded pilgrimage days.","body":"Carry water, ORS, regular medicines, a paper emergency card, comfortable footwear and a meeting point for the family. Keep children and elders with a named companion and avoid the hottest afternoon walking hours."},
+    {"id":"festivals","title":"Ujjain festivals through the year","hiTitle":"उज्जैन के वार्षिक उत्सव","summary":"A quick guide to planning beyond Simhasth.","body":"Ujjain remains active outside Simhasth with Mahashivratri, Sawari, Navratri, Kartik observances and Panchkroshi traditions. Confirm dates and route closures because local calendars and temple notices can change."}
+  ],
+  "helpPoints": [
+    {"name":"Ram Ghat help point","type":"Ghat","lat":23.1826,"lng":75.7715,"note":"Main Shipra riverfront reference point"},
+    {"name":"Mahakaleshwar area help point","type":"Temple","lat":23.1828,"lng":75.7682,"note":"Use the official temple/administration help desk when available"},
+    {"name":"Ujjain Junction","type":"Station","lat":23.1793,"lng":75.7849,"note":"Confirm pickup point with your driver or hotel"},
+    {"name":"District hospital reference","type":"Hospital","lat":23.1765,"lng":75.7885,"note":"Call 108 in a medical emergency"}
+  ],
+  "checklist": [
+    {"group":"Documents","items":["Photo ID for every traveller","Train/bus/flight tickets","Hotel and official darshan booking saved offline","Emergency numbers written on paper"]},
+    {"group":"Family safety","items":["Set a family meeting point","Put name and phone card in children/elders' pockets","Keep a recent photo of each family member","Share the day plan with one trusted person"]},
+    {"group":"Health","items":["Regular medicines","ORS and first-aid kit","Water bottle","Comfortable walking footwear"]},
+    {"group":"Temple day","items":["Simple respectful clothing","Small cloth bag for essentials","Check aarti and darshan timings","Keep a crowd and heat buffer"]}
+  ],
+  "history": [
+    {"id":"avantika","title":"Ujjain — the ancient city of Avantika","summary":"From Avanti and Vikramaditya to the living Shipra riverfront.","body":"Ujjain is remembered in Sanskrit and regional traditions as Avantika, a city of learning, timekeeping and worship on the Shipra. Treat legends as traditions and verify historical claims with published references."},
+    {"id":"mahakal","title":"Mahakaleshwar Jyotirlinga — history and legend","summary":"The south-facing Jyotirlinga at the heart of Ujjain pilgrimage.","body":"Mahakaleshwar is one of the twelve Jyotirlingas and is traditionally associated with a south-facing form of Shiva. Temple timings, entry rules and booking procedures are operational details that must be checked with the official temple source."},
+    {"id":"simhasth","title":"Simhasth — the Kumbh of Ujjain","summary":"Why the gathering returns to the Shipra in a traditional cycle.","body":"Simhasth joins sacred bathing, akharas, pilgrimage and the living traditions of Ujjain. Event dates and bathing windows should be treated as administrative information until the official calendar is published."},
+    {"id":"mangalnath","title":"Mangalnath — birthplace of Mars","summary":"A Shipra-side temple connected with Mangal traditions and pooja enquiries.","body":"Mangalnath is a major Ujjain pilgrimage stop and is commonly associated with Mangal worship. Ask the temple or an authorised priest about current pooja availability before planning a paid ritual."}
+  ],
+  "news": [
+    {"date":"2026-12-29","category":"Ujjain update","title":"Check temple queues and road controls before leaving","summary":"Crowd conditions, parking and entry arrangements can change during festivals and major observances.","source":"Avantika editorial desk"},
+    {"date":"2026-12-29","category":"Guide","title":"Keep a flexible last-mile plan for Ujjain","summary":"A walking route, a confirmed pickup point and a heat buffer make a temple day easier for families.","source":"Avantika travel guide"}
+  ],
+  "gallery": [
+    {"src":"/tour-ujjain-darshan.jpg","alt":"Ujjain darshan illustration","credit":"Avantika project asset","license":"Project asset"},
+    {"src":"/tour-ujjain-omkareshwar.jpg","alt":"Omkareshwar pilgrimage illustration","credit":"Avantika project asset","license":"Project asset"},
+    {"src":"/hero.webp","alt":"Temple at dawn","credit":"Avantika project asset","license":"Project asset"}
+  ],
+  "emergency": [
+    {"label":"Police","number":"112"},
+    {"label":"Ambulance","number":"108"},
+    {"label":"Women helpline","number":"181"},
+    {"label":"Child helpline","number":"1098"}
+  ]
+}

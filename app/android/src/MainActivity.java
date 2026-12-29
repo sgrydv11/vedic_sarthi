@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 
 public final class MainActivity extends Activity {
     private static final String OFFLINE = "https://appassets.androidplatform.net";
-    private static final String HOSTED = "https://avantika-ujjain.trh072026.chatgpt.site";
+    private static final String HOSTED = "https://avantika-ujjain-live.sagar-yadav-9356.chatgpt.site";
     private static final Pattern IPV4 = Pattern.compile("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}");
     private static final int WINE = Color.rgb(87, 30, 54);
     private static final Map<String, String> ASSETS;
@@ -43,6 +43,7 @@ public final class MainActivity extends Activity {
         assets.put("/ui.js", "text/javascript");
         assets.put("/style.css", "text/css");
         assets.put("/catalog.json", "application/json");
+        assets.put("/ujjain-companion.json", "application/json");
         assets.put("/library-gita.json", "application/json");
         assets.put("/india-birthplaces.json", "application/json");
         assets.put("/india-birthplaces-source.txt", "text/plain");
@@ -71,6 +72,10 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(WINE);
         getWindow().setNavigationBarColor(WINE);
         server = getPreferences(MODE_PRIVATE).getString("server", HOSTED);
+        if ("https://avantika-ujjain.trh072026.chatgpt.site".equals(server)) {
+            server = HOSTED;
+            getPreferences(MODE_PRIVATE).edit().putString("server", server).apply();
+        }
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);

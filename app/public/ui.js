@@ -31,7 +31,7 @@ const requestTimestamp = new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',tim
 const short = id => id.slice(0,8).toUpperCase()
 let user, catalog, googleSignIn
 let noticeTimer
-const nav = [['home','Home','home'],['poojas','Poojas','diya'],['poojas/packages','Packages','luggage'],['guide','Free travel guide','pin'],['temples','Temples','pin'],['chadhava','Chadhava','heart'],['events','Events','calendar'],['panchang','Panchang','sun'],['astrology','Astrology','stars'],['library','Library','book'],['consult','Consult','chat'],['blogs','Blogs','list']]
+const nav = [['home','Home','home'],['poojas','Poojas','diya'],['poojas/packages','Packages','luggage'],['guide','Free travel guide','pin'],['simhasth','Simhasth 2028','calendar'],['planner','Trip planner','luggage'],['map','Map & safety','pin'],['weather','Weather','sun'],['temples','Temples','pin'],['chadhava','Chadhava','heart'],['events','Events','calendar'],['panchang','Panchang','sun'],['astrology','Astrology','stars'],['library','Library','book'],['consult','Consult','chat'],['blogs','Blogs','list']]
 const names = {chadhava:'Chadhava',store:'Shop request',pooja:'Pooja',daan:'Daan',astrology:'Astrology',consultation:'Consultation',support:'Support'}
 const symbols = {mandir:'diya',temples:'pin',chadhava:'heart',devotional:'book',community:'chat',store:'list',poojas:'diya',panchang:'calendar',astrology:'stars',library:'book',daan:'heart',consult:'chat',jaap:'mala',requests:'list'}
 const paths = {
@@ -70,7 +70,7 @@ function inform(text) {
 }
 async function api(path, method='GET', data) {
   const response = await fetch('/api/'+path,{method,headers:data ? {'Content-Type':'application/json'} : {},body:data ? JSON.stringify(data) : undefined})
-  const value = await response.json()
+  const value = await response.json().catch(()=>{throw new Error('The service is unavailable. Please reconnect and try again.')})
   if (!response.ok) throw new Error(value.error)
   return value
 }
@@ -329,9 +329,10 @@ function home() {
   main.innerHTML = '<div class="welcome"><p>'+icon('pin')+' Ujjain, Madhya Pradesh</p><span>'+new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeZone:'Asia/Kolkata'}).format(new Date())+'</span></div>'+
     '<section class="hero"><div class="hero-copy"><p class="eyebrow">POOJA ON YOUR BEHALF</p><h1>Bring the sacred<br>closer to home.</h1><p>Request a pooja in Ujjain, follow your Sankalp from anywhere, and receive a complimentary ritual video.</p><div class="actions">'+link('Explore poojas','poojas','primary gold')+link('Plan a visit','library/pilgrimage','hero-link')+'</div></div>'+heroImage+'</section>'+ 
     '<a class="guide-home-banner card" href="#guide"><div><p class="eyebrow">ASK A LOCAL · FREE CITY GUIDE</p><h2>Get Ujjain shortcuts, food tips and temple timing</h2><p>Ask about local markets, handmade goods, fair prices, nearby stays, aartis and the best order for your day.</p></div><span>'+icon('people')+'</span></a>'+ 
+    '<a class="simhasth-home-banner card" href="#simhasth"><div><p class="eyebrow">SIMHASTH 2028 · FREE PUBLIC GUIDE</p><h2>Plan your Ujjain yatra with dates, routes and safety help</h2><p>Check the snan calendar, ready-made itineraries, temple map and emergency numbers before you travel.</p></div><span>'+icon('calendar')+'</span></a>'+
     '<div class="benefits"><span>'+icon('check')+' Complimentary ritual video</span><span>'+icon('check')+' Free Prasad</span><span>'+icon('check')+' Delivery within India</span></div>'+
     (homeVisible('tours')?homeTours():'')+(homeVisible('videos')?videoPlayerSection():'')+(homeVisible('quick-services')?'<section class="section"><h2>Explore services</h2><div class="quick-grid">'+quick.filter(([path])=>homeVisible(path.split('/')[0])).map(([path,label])=>'<a class="quick card" href="#'+path+'"><span class="feature-icon">'+icon(symbols[path])+'</span>'+label+'</a>').join('')+'</div></section>':'')+
-    (homeVisible('poojas')?'<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>':'')+(catalog.blogs?.length?homeBlogPreview():'')+(homeVisible('pandits')?panditProfiles():'')
+    (homeVisible('poojas')?'<section class="section"><div class="section-top"><div><p class="eyebrow">UJJAIN RITUALS</p><h2>Featured poojas</h2></div>'+link('View catalog','poojas','secondary')+'</div><div class="grid">'+catalog.rituals.slice(0,3).map(ritualSummary).join('')+'</div></section>':'')+(homeVisible('blogs')&&catalog.blogs?.length?homeBlogPreview():'')+(homeVisible('pandits')?panditProfiles():'')
   setupTourCarousel($('#home-tours'))
   setupTourCarousel($('#home-blogs'))
   setupPanditCarousel($('#pandit-carousel'))
@@ -1338,7 +1339,7 @@ function productDetail(item) {
   if (action) action.onclick=()=>hasOperationsAccess(user)?productForm(item):user?quantityForm(item):auth('login',()=>quantityForm(item))
 }
 
-const adminTabs=[['pandits','Pandits'],['poojas','Poojas'],['events','Events'],['tours','Tour packages'],['stays','Stay packages'],['temples','Temples'],['library','Library'],['videos','Videos'],['blogs','Blogs'],['site','Site photos'],['users','Users']]
+const adminTabs=[['pandits','Pandits'],['poojas','Poojas'],['events','Events'],['tours','Tour packages'],['stays','Stay packages'],['temples','Temples'],['library','Library'],['videos','Videos'],['blogs','Blogs'],['lost-found','Lost & Found'],['site','Site photos'],['users','Users']]
 adminTabs.splice(0,0,['home','Manage home'])
 async function photoData(file){
   if(!file?.size)throw new Error('Choose a photo to upload.')
@@ -1440,7 +1441,7 @@ async function adminPage(version,section='pandits'){
     '<p>'+link('Requests dashboard','requests','secondary')+' '+link('Manage store','store','secondary')+' '+link('Manage devotional posts','devotional','secondary')+'</p>'+
     '<section id="admin-content" class="card info"><p role="status">Loading '+escape(label)+'…</p></section>'
   const target=$('#admin-content')
-  const events=section==='events', users=section==='users', blogs=section==='blogs', site=section==='site', home=section==='home'
+  const events=section==='events', users=section==='users', blogs=section==='blogs', site=section==='site', home=section==='home', lostFound=section==='lost-found'
   const endpoint=events?'events':'admin/'+section
   const eventFields=[['title','Title'],['description','Description','textarea'],['day','Event date','date']]
   let search='',offset=0
@@ -1449,6 +1450,11 @@ async function adminPage(version,section='pandits'){
       const data=await api(endpoint+(users?'?'+new URLSearchParams({q:search,offset}):''))
       if(version!==renderNumber||!target.isConnected)return
       const rows=events?data.events:users?data.users:data.rows
+      if(lostFound){
+        target.innerHTML='<div class="section-top"><h2>Lost & Found moderation</h2></div>'+(rows.length?rows.map(row=>'<article class="festival-entry"><h3>'+escape(row.title)+'</h3><p>'+escape(row.type)+' · '+escape(row.place)+' · '+escape(row.contactName||'')+'</p><p>'+escape(row.description)+'</p><p>Status: <strong>'+escape(row.status)+'</strong></p>'+button('Approve','data-lost-status="approved" data-lost-id="'+escape(row.id)+'"','secondary')+' '+button('Reject','data-lost-status="rejected" data-lost-id="'+escape(row.id)+'"','secondary')+'</article>').join(''):'<p>No reports have been submitted.</p>')
+        for(const control of target.querySelectorAll('[data-lost-status]'))control.onclick=async()=>{control.disabled=true;try{await api('admin/lost-found','PATCH',{id:control.dataset.lostId,status:control.dataset.lostStatus});show()}catch(error){inform(error.message);control.disabled=false}}
+        return
+      }
       const fields=events?eventFields:users?[['name','Name']]:data.fields
       target.innerHTML='<div class="section-top"><h2>'+escape(label)+'</h2>'+(site||home?'':button('Add entry','id="admin-add"'))+'</div>'+ 
         (users?'<form id="admin-search">'+input('q','Search users',{required:false,value:search})+button('Search','type="submit"','secondary')+'</form>':
@@ -1513,6 +1519,107 @@ async function adminPage(version,section='pandits'){
   }
   await show()
 }
+function companionText(item, key, hindi) {
+  return escape(hindi && item?.['hi'+key[0].toUpperCase()+key.slice(1)] ? item['hi'+key[0].toUpperCase()+key.slice(1)] : item?.[key] || '')
+}
+function companionShell(label, title, description, body) {
+  return breadcrumbs([['Home','home'],[title]])+heading(label,escape(title),escape(description))+body+
+    '<nav class="tabs" aria-label="Explore the yatra guide">'+[['simhasth','Calendar'],['guides','Guides'],['planner','Planner'],['map','Places'],['checklist','Checklist'],['history','History'],['gallery','Gallery'],['news','Updates'],['weather','Weather'],['safety','Lost & Found']].map(([route,name])=>link(name,route,'secondary')).join('')+'</nav>'
+}
+function emergencyPanel() {
+  const numbers=catalog.companion?.emergency||[]
+  return '<section class="card emergency-panel"><p class="eyebrow">SAFETY</p><h2>Emergency numbers</h2><div class="emergency-grid">'+numbers.map(item=>'<a class="emergency-call" href="tel:'+escape(item.number)+'"><strong>'+escape(item.label)+'</strong><span>'+escape(item.number)+'</span></a>').join('')+'</div><p class="muted">For immediate danger, call the appropriate local emergency service first.</p></section>'
+}
+function simhasthPage() {
+  const data=catalog.companion||{}, event=data.simhasth||{}, snan=data.snan||[]
+  const next=new Date(event.nextSnan+'T00:00:00+05:30'), todayDate=new Date(today()+'T00:00:00+05:30')
+  const days=Math.max(0,Math.ceil((next-todayDate)/86400000))
+  const snanCards=snan.map(item=>'<article class="card info companion-event"><p class="eyebrow">'+escape(item.type)+' · '+formatDate(item.date)+'</p><h3>'+escape(item.title)+'</h3><p>'+escape(item.tithi)+'</p><p>'+escape(item.importance)+'</p><small>Ghat: '+escape(item.ghat)+' · Confirm official timings before travel.</small></article>').join('')
+  main.innerHTML=companionShell('SIMHASTH 2028','Simhasth 2028 Ujjain Yatra','A public planning companion for sacred bathing dates, temple routes, safety and practical travel information.',
+    '<section class="companion-hero card"><div><p class="eyebrow">UJJAIN · SHIPRA · MAHAKAL</p><h2>'+escape(event.title)+'</h2><p>'+escape(event.notice)+'</p><div class="countdown-card"><strong>'+days+'</strong><span>days until the next announced Amrit Snan</span></div><div class="actions">'+link('Plan my trip','planner','primary')+link('Open temple map','map','secondary')+'</div></div></section>'+
+    '<section class="section"><div class="section-top"><div><p class="eyebrow">SACRED BATHING DATES</p><h2>Snan calendar</h2></div>'+link('Panchang','panchang','secondary')+'</div><div class="grid companion-grid">'+snanCards+'</div></section>'+
+    '<section class="section"><div class="grid companion-links"><a class="card info" href="#planner"><h3>Trip planner</h3><p>Ready-made and custom Ujjain and Omkareshwar day plans.</p></a><a class="card info" href="#guides"><h3>Travel guides</h3><p>Reach Ujjain, prepare for Bhasma Aarti and pack for the heat.</p></a><a class="card info" href="#safety"><h3>Safety & help</h3><p>Emergency numbers, help points and a moderated lost-and-found report.</p></a></div></section>'+emergencyPanel())
+}
+function companionGuidesPage() {
+  const guides=catalog.companion?.guides||[]
+  const article=location.hash.split('/')[1]
+  if(article){
+    const item=guides.find(entry=>entry.id===article)
+    if(!item)return missingPage('guides','Travel guides')
+    main.innerHTML=companionShell('TRAVEL GUIDE',item.title,item.summary,'<article class="card info detail-body"><h2>'+escape(item.title)+'</h2><p>'+escape(item.body)+'</p><p class="source-note">Practical guidance only. Verify current temple and transport notices before travel.</p>'+link('Back to guides','guides','secondary')+'</article>')
+    return
+  }
+  main.innerHTML=companionShell('TRAVEL GUIDES','Ujjain travel guides','Reach Ujjain, prepare for darshan, manage the heat and plan a safer family pilgrimage.','<div class="grid companion-grid">'+guides.map(item=>'<article class="card info"><p class="eyebrow">GUIDE</p><h2>'+escape(item.title)+'</h2><p>'+escape(item.summary)+'</p>'+link('Read guide','guides/'+item.id,'secondary')+'</article>').join('')+'</div>')
+}
+function plannerPage() {
+  const plans=catalog.companion?.itineraries||[]
+  const selected=location.hash.split('/')[1]||plans[0]?.id
+  const plan=plans.find(item=>item.id===selected)
+  if (!plan) return missingPage('planner','Available itineraries')
+  const custom='<section class="card planner-form"><h2>Build a custom day plan</h2><p>Start with your available days and pace. This creates a shareable local plan; paid hotel/cab packages remain in Packages.</p><form id="companion-planner-form"><div class="pair">'+select('days','Days',[['1','1 day'],['2','2 days'],['3','3 days']])+select('pace','Pace',[['easy','Easy pace'],['balanced','Balanced'],['full','Full day']])+'</div>'+input('startingPoint','Starting point',{value:'Ujjain Junction'})+button('Make my plan','type="submit"')+'</form><div id="custom-plan-result"></div></section>'
+  const days=plan?.days||[]
+  main.innerHTML=companionShell('TRIP PLANNER','Plan your Ujjain yatra','Use a free itinerary for planning, or open Packages for a complete hotel, cab, pooja and stay arrangement.','<div class="planner-tabs">'+plans.map(item=>link(item.title,item.id==='one-day'?'planner/one-day':item.id==='two-day'?'planner/two-day':'planner/three-day',item.id===selected?'selected':'secondary')).join('')+'</div><section class="card info"><h2>'+escape(plan?.title||'Trip plan')+'</h2><p>'+escape(plan?.summary||'')+'</p>'+days.map((day,i)=>'<section class="planner-day"><p class="eyebrow">DAY '+(i+1)+'</p><h3>'+escape(day.title)+'</h3><ul>'+day.stops.map(stop=>'<li>'+escape(stop)+'</li>').join('')+'</ul></section>').join('')+'<div class="actions">'+link('Compare complete packages','poojas/packages','primary')+link('Open temple map','map','secondary')+'</div></section>'+custom+emergencyPanel())
+  $('#companion-planner-form').onsubmit=event=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget));const count=Number(values.days);const chosen=plans[Math.max(0,Math.min(plans.length-1,count-1))]||plan;$('#custom-plan-result').innerHTML='<article class="planner-result"><h3>'+escape(chosen.title)+' · '+escape(values.pace)+' pace</h3><p>Start from '+escape(values.startingPoint||'Ujjain')+' and keep a flexible buffer for queues, meals and traffic.</p>'+chosen.days.slice(0,count).map((day,i)=>'<p><strong>Day '+(i+1)+': '+escape(day.title)+'</strong><br>'+day.stops.map(escape).join(' · ')+'</p>').join('')+'</article>'}
+}
+function mapPage() {
+  const places=catalog.companion?.helpPoints||[]
+  const temples=(catalog.temples||[]).slice(0,12)
+  const cards=[...places.map(item=>({name:item.name,type:item.type,note:item.note,lat:item.lat,lng:item.lng})),...temples.map(item=>({name:item.name,type:'Temple',note:item.description,lat:item.lat,lng:item.lng}))]
+  main.innerHTML=companionShell('MAP & SAFETY','Ujjain map and help points','Use the list for directions, emergency context and practical planning. Map tiles can be added when the hosted deployment provides a map key or OpenStreetMap policy-compliant setup.','<section class="card map-notice"><p class="eyebrow">ON THE GROUND</p><h2>Places to keep handy</h2><p>Tap Directions for a walking or driving route. Do not rely on a map alone during a crowd-control diversion.</p></section><div class="grid companion-grid">'+cards.map(item=>'<article class="card info"><p class="eyebrow">'+escape(item.type)+'</p><h3>'+escape(item.name)+'</h3><p>'+escape(item.note||'')+'</p>'+((item.lat&&item.lng)?'<a class="secondary" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/?mlat='+encodeURIComponent(item.lat)+'&mlon='+encodeURIComponent(item.lng)+'#map=18/'+encodeURIComponent(item.lat)+'/'+encodeURIComponent(item.lng)+'">Directions</a>':'')+'</article>').join('')+'</div>'+emergencyPanel())
+}
+function safetyPage() {
+  main.innerHTML=companionShell('HELP & SAFETY','Lost & Found','Report a lost person or item privately. Reports stay pending until staff moderation; for an immediate missing-person emergency call 112.','<section class="card info"><h2>Report lost or found</h2><form id="lost-found-form"><div class="pair">'+select('type','Report type',[['lost-person','Lost person'],['found-person','Found person'],['lost-item','Lost item'],['found-item','Found item']])+input('title','Short title')+'</div>'+area('description','Description')+input('place','Last seen/found at')+'<div class="pair">'+input('contactName','Your name')+input('contactPhone','Phone number',{type:'tel'})+'</div>'+button('Submit private report','type="submit"')+'</form><p id="lost-found-status" role="status"></p></section><section class="card info"><h2>Emergency first</h2><p>If someone is in immediate danger or a person is missing, call Police 112 now. Do not wait for an online form.</p></section>'+emergencyPanel())
+  const list=document.createElement('section')
+  list.className='card info'
+  list.innerHTML='<h2>Reviewed reports</h2><p role="status">Loading reports…</p>'
+  main.append(list)
+  api('companion/lost-found').then(({reports})=>{
+    list.querySelector('p').textContent=reports.length?'':'No public reports yet.'
+    for(const report of reports){
+      const article=document.createElement('article')
+      article.innerHTML='<h3>'+escape(report.title)+'</h3><p>'+escape(report.place)+' · '+escape(report.type)+'</p>'
+      list.append(article)
+    }
+  }).catch(()=>{list.querySelector('p').textContent='Reconnect to view reviewed reports.'})
+  const form=$('#lost-found-form'), status=$('#lost-found-status')
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    const submit=form.querySelector('[type=submit]')
+    submit.disabled=true
+    try {
+      const saved=await api('companion/lost-found','POST',Object.fromEntries(new FormData(form)))
+      form.reset()
+      status.textContent='Report received as '+short(saved.id)+'. It is pending staff review.'
+    } catch(error) {
+      status.textContent=error.message||'The report could not be submitted.'
+    } finally { submit.disabled=false }
+  }
+}
+async function weatherPage() {
+  main.innerHTML=companionShell('WEATHER','Ujjain weather','A seven-day planning view with the provider and update time shown.','<section class="card info" id="weather-panel"><p role="status">Loading live weather…</p></section>'+link('Plan around the weather','planner','secondary'))
+  const panel=$('#weather-panel')
+  try {const data=await api('weather');if(!panel.isConnected)return;panel.innerHTML='<div class="section-top"><div><p class="eyebrow">UJJAIN · '+escape(data.source||'Weather provider')+'</p><h2>Next seven days</h2></div><small>Updated '+escape(data.updatedAt?formatDate(data.updatedAt):'now')+'</small></div>'+(data.days?.length?'<div class="weather-grid">'+data.days.map(day=>'<article><strong>'+escape(formatDate(day.date))+'</strong><span>'+escape(day.temperature==null?'—':day.temperature+'°C')+'</span><small>'+escape(day.summary||'Forecast available')+'</small></article>').join('')+'</div>':'<p>'+escape(data.message||'Live weather is unavailable. Check again before travelling.')+'</p>')}catch(error){panel.textContent='Live weather is temporarily unavailable. Check again before travelling.'}
+}
+function historyPage() {
+  const entries=catalog.companion?.history||[], article=location.hash.split('/')[1]
+  if(article){const item=entries.find(entry=>entry.id===article);if(!item)return missingPage('history','History');main.innerHTML=companionShell('HISTORY',item.title,item.summary,'<article class="card info detail-body"><p>'+escape(item.body)+'</p>'+link('Back to Ujjain history','history','secondary')+'</article>');return}
+  main.innerHTML=companionShell('HISTORY','Stories of Ujjain','Original editorial summaries of the city, its temples and Simhasth traditions.','<div class="grid companion-grid">'+entries.map(item=>'<article class="card info"><p class="eyebrow">STORY</p><h2>'+escape(item.title)+'</h2><p>'+escape(item.summary)+'</p>'+link('Read story','history/'+item.id,'secondary')+'</article>').join('')+'</div>')
+}
+function newsPage() {
+  const entries=catalog.companion?.news||[]
+  main.innerHTML=companionShell('UPDATES','Ujjain news and updates','Practical notices and editorial updates. Verify time-sensitive information before travelling.','<div class="filters"><label>Category<select id="news-filter"><option value="all">All updates</option><option value="Ujjain update">Ujjain updates</option><option value="Guide">Guides</option></select></label></div><div id="news-list" class="grid companion-grid"></div>')
+  const draw=()=>{$('#news-list').innerHTML=entries.filter(item=>$('#news-filter').value==='all'||item.category===$('#news-filter').value).map(item=>'<article class="card info"><p class="eyebrow">'+escape(item.category)+' · '+escape(item.date)+'</p><h2>'+escape(item.title)+'</h2><p>'+escape(item.summary)+'</p><small>Source: '+escape(item.source)+'</small></article>').join('')||'<p>No updates in this category.</p>'}
+  $('#news-filter').onchange=draw;draw()
+}
+function galleryPage() {
+  const entries=catalog.companion?.gallery||[]
+  main.innerHTML=companionShell('GALLERY','Ujjain visual guide','Project images are labelled with their source and licence information.','<div class="gallery-grid">'+entries.map(item=>'<figure class="card gallery-card"><img src="'+escape(item.src)+'" alt="'+escape(item.alt)+'"><figcaption>'+escape(item.alt)+'<br><small>'+escape(item.credit)+' · '+escape(item.license)+'</small></figcaption></figure>').join('')+'</div>')
+}
+function travelChecklist() {
+  const groups=catalog.companion?.checklist||[], saved=localRead('travel-checklist',[])
+  main.innerHTML=companionShell('YATRA CHECKLIST','What to carry for Ujjain','Tick items on this device before you leave.','<section class="card info"><p id="travel-progress" role="status"></p><div class="travel-checklist">'+groups.map(group=>'<fieldset><legend>'+escape(group.group)+'</legend>'+group.items.map((item,i)=>{const id=group.group+'-'+i;return '<label><input type="checkbox" data-check="'+escape(id)+'" '+(saved.includes(id)?'checked':'')+'>'+escape(item)+'</label>'}).join('')+'</fieldset>').join('')+'</div>'+button('Clear all ticks','id="clear-travel-checklist"','secondary')+'</section>')
+  const update=()=>{const checked=[...main.querySelectorAll('[data-check]:checked')].map(input=>input.dataset.check);localWrite('travel-checklist',checked);$('#travel-progress').textContent=checked.length+' items ready';};main.querySelectorAll('[data-check]').forEach(input=>input.onchange=update);$('#clear-travel-checklist').onclick=()=>{localWrite('travel-checklist',[]);main.querySelectorAll('[data-check]').forEach(input=>{input.checked=false});update()};update()
+}
 function render() {
   const version=++renderNumber
   helpAgent.hidden=Boolean(user?.passwordChangeNeeded)
@@ -1559,6 +1666,16 @@ function render() {
   else if (page==='support') support()
   else if (page==='events') ritualEvents(version,subpage,step)
   else if (page==='guide') travelGuide()
+  else if (page==='simhasth') simhasthPage()
+  else if (page==='planner') plannerPage()
+  else if (page==='map') mapPage()
+  else if (page==='guides') companionGuidesPage()
+  else if (page==='safety') safetyPage()
+  else if (page==='history') historyPage()
+  else if (page==='news') newsPage()
+  else if (page==='gallery') galleryPage()
+  else if (page==='checklist') travelChecklist()
+  else if (page==='weather') weatherPage()
   else if (['store','cart','orders'].includes(page)) shop(page,version,subpage)
   else if (['mandir','temples','chadhava','devotional','community'].includes(page)) devotionalPage(page,version,subpage,step,routeParams)
   else main.innerHTML=heading('AVANTIKA','Page unavailable','Return home to find available services.')+link('Home','home')
@@ -1599,9 +1716,11 @@ navDrawer.addEventListener('click',event=>{
 phoneNavigation.addEventListener('change',event=>{if(!event.matches&&navDrawer.open)navDrawer.close()})
 addEventListener('hashchange',()=>{ if (dialog.open) dialog.close(); if(navDrawer.open)navDrawer.close();render(); window.scrollTo(0,0) })
 try {
-  const [data,session]=await Promise.all([api('catalog').catch(()=>fetch('/catalog.json').then(response=>response.json())),api('session')])
+  const [data,session]=await Promise.all([api('catalog').catch(()=>fetch('/catalog.json').then(response=>response.json())),api('session').catch(()=>({user:null,offline:true}))])
   catalog=data
+  if(!catalog.companion){try{catalog.companion=await fetch('/ujjain-companion.json').then(response=>response.json())}catch{catalog.companion={}}}
   user=session.user
+  if(session.offline) inform('Connection unavailable. Browsing as a guest. Refresh to reconnect.')
   googleSignIn=session.googleSignIn
   const authError = new URLSearchParams(location.search).get('auth')
   if (authError) {

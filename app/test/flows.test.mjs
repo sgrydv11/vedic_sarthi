@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
 import { randomUUID, pbkdf2Sync } from 'node:crypto'
 
 test('devotee, Pandit and operations complete a proxy pooja', async t => {
@@ -47,6 +48,34 @@ test('devotee, Pandit and operations complete a proxy pooja', async t => {
   const devotee=await register('devotee')
   const pandit=await register('pandit','test-pandit-invite')
   const operations=await register('admin','test-admin-invite')
+  await t.test('guest report persists in SQLite and follows the staff moderation lifecycle',async()=>{
+    const endpoint='companion/lost-found'
+    const draft={type:'lost-item',title:'QA scarf',description:'Plain scarf',place:'Desk',contactName:'QA Visitor',contactPhone:'0000000000'}
+    await call(endpoint,'POST',{...draft,title:''},null,400)
+    const report=await call(endpoint,'POST',draft,null,201)
+    const db=new DatabaseSync(join(data,'avantika.sqlite'),{readOnly:true})
+    try {
+      const stored=()=>JSON.parse(db.prepare('SELECT payload FROM managed_catalog WHERE section=? AND id=?').get('lost-found',report.id).payload)
+      assert.equal(stored().status,'pending')
+      assert.equal((await call(endpoint)).reports.length,0)
+      for(const actor of [null,devotee.cookie,pandit.cookie])
+        await call('admin/lost-found','GET',null,actor,403)
+      const login=await call('login','POST',{email:'admin@example.test',password:'test-password'})
+      assert.equal((await call('session','GET',null,login.cookie)).user.role,'admin')
+      assert.equal((await call('admin/lost-found','GET',null,login.cookie)).rows[0].contactPhone,draft.contactPhone)
+      for(const status of ['approved','rejected']){
+        await call('admin/lost-found','PATCH',{id:report.id,status},login.cookie)
+        assert.equal(stored().status,status)
+        const {reports}=await call(endpoint)
+        assert.deepEqual(reports.map(row=>row.id),status==='approved'?[report.id]:[])
+        for(const row of reports) assert.ok(!('contactName' in row || 'contactPhone' in row))
+      }
+      assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[])
+      assert.equal(db.prepare('PRAGMA quick_check').get().quick_check,'ok')
+      await call('logout','POST',null,login.cookie)
+      assert.equal((await call('session','GET',null,login.cookie)).user,null)
+    } finally { db.close() }
+  })
   await call('register','POST',{name:'Unauthorized',email:'blocked@example.test',password:'test-password',role:'admin',code:'wrong'},null,403)
   assert.equal((await fetch(url+'/')).status,200)
   assert.equal((await fetch(url+'/hero.webp')).status,200)
@@ -117,22 +146,29 @@ test('devotee, Pandit and operations complete a proxy pooja', async t => {
   await call(photoPath,'PATCH',{data:null},operations.cookie)
   await call(photoPath,'GET',null,null,404)
   assert.equal((await call('devotional')).temples.find(row=>row.id==='mangalnath').managedPhoto,null)
+  const initialBlogs=(await call('blogs')).posts
+  assert.ok(initialBlogs.length>0)
   const blogFields={title:'Test press item',category:'newspaper',credit:'Test publication',body:'Test coverage.',source:'https://example.test/article',status:'draft'}
   await call('admin/blogs','POST',blogFields,devotee.cookie,403)
   await call('admin/blogs','POST',{...blogFields,photoData:'invalid'},operations.cookie,400)
-  assert.equal((await call('admin/blogs','GET',null,operations.cookie)).rows.length,0)
+  assert.equal((await call('admin/blogs','GET',null,operations.cookie)).rows.length,initialBlogs.length)
   const {id:blogId}=await call('admin/blogs','POST',{...blogFields,photoData:photo},operations.cookie,201)
   const blogPhoto='photos/blogs/'+blogId
-  assert.equal((await call('blogs')).posts.length,0)
+  assert.equal((await call('blogs')).posts.length,initialBlogs.length)
   await call(blogPhoto,'GET',null,null,404)
   assert.equal((await fetch(url+'/api/'+blogPhoto,{headers:{Cookie:operations.cookie}})).status,200)
   await call('admin/blogs','PATCH',{...blogFields,id:blogId,status:'published',photoData:replacement},operations.cookie)
-  assert.equal((await call('blogs')).posts[0].managedPhoto,'/api/'+blogPhoto)
+  assert.ok((await call('catalog')).blogs.some(post=>post.id===blogId))
+  assert.equal((await call('blogs')).posts.find(post=>post.id===blogId).managedPhoto,'/api/'+blogPhoto)
   assert.equal(Buffer.from(await (await fetch(url+'/api/'+blogPhoto)).arrayBuffer()).toString('base64'),replacement)
   await call('admin/blogs','PATCH',{...blogFields,id:blogId,status:'published',photoData:null},operations.cookie)
-  assert.equal((await call('blogs')).posts[0].managedPhoto,null)
+  assert.equal((await call('blogs')).posts.find(post=>post.id===blogId).managedPhoto,null)
   await call('admin/blogs','DELETE',{id:blogId},operations.cookie)
-  assert.equal((await call('blogs')).posts.length,0)
+  const sampleId=initialBlogs[0].id
+  await call('admin/blogs','DELETE',{id:sampleId},operations.cookie)
+  assert.ok(!(await call('catalog')).blogs.some(post=>post.id===sampleId))
+  await call('admin/blogs','DELETE',{id:sampleId},operations.cookie,404)
+  assert.equal((await call('blogs')).posts.length,initialBlogs.length-1)
   await call('photos/site/home-hero','PATCH',{data:photo},operations.cookie)
   assert.equal((await call('catalog')).sitePhotos[0].managedPhoto,'/api/photos/site/home-hero')
   await call('photos/site/home-hero','PATCH',{data:null},operations.cookie)

@@ -406,6 +406,30 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
         return await establish(res,account)
       }
       if(path==='/api/astro/guru'&&method==='POST')return send(res,await astroGuru(await read(req,12000)))
+      if(path==='/api/companion/lost-found'&&method==='POST'){
+        const input=await read(req,9000)
+        const type=field(input,'type',30,true)
+        if(!['lost-person','found-person','lost-item','found-item'].includes(type))fail(400,'Choose a valid report type.')
+        const report={id:randomUUID(),type,title:field(input,'title',120,true),description:field(input,'description',1200,true),place:field(input,'place',180,true),contactName:field(input,'contactName',100,true),contactPhone:field(input,'contactPhone',30,true),status:'pending',createdAt:new Date().toISOString()}
+        await db.prepare('INSERT INTO managed_catalog VALUES (?,?,?,?,?)').run('lost-found',report.id,JSON.stringify(report),'public',report.createdAt)
+        return send(res,{id:report.id,status:report.status},201)
+      }
+      if(path==='/api/companion/lost-found'&&method==='GET'){
+        const records=await db.prepare("SELECT payload FROM managed_catalog WHERE section='lost-found' AND json_extract(payload,'$.status')='approved' ORDER BY updated_at DESC LIMIT 100").all()
+        return send(res,{reports:records.map(row=>{const report=JSON.parse(row.payload);delete report.contactName;delete report.contactPhone;return report})})
+      }
+      if(path==='/api/weather'&&method==='GET'){
+        try {
+          const response=await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=23.1765&lon=75.7885',{headers:{'User-Agent':'Avantika-Ujjain-Spiritual-Services/1.0 contact@avantika.local'},signal:AbortSignal.timeout(7000)})
+          if(!response.ok)throw new Error('Weather provider unavailable')
+          const body=await response.json()
+          const timeseries=body.properties?.timeseries||[]
+          if(!timeseries.length)throw new Error('No forecast available')
+          const daily=new Map()
+          for(const item of timeseries){const day=item.time.slice(0,10);const details=item.data?.instant?.details||{};if(!daily.has(day))daily.set(day,{date:day,temperature:details.air_temperature,wind:details.wind_speed,humidity:details.relative_humidity,summary:item.data?.next_1_hours?.summary?.symbol_code||item.data?.next_6_hours?.summary?.symbol_code||''})}
+          return send(res,{source:'MET Norway',updatedAt:new Date().toISOString(),days:[...daily.values()].slice(0,7)})
+        } catch(error) { return send(res,{source:'MET Norway',updatedAt:new Date().toISOString(),days:[],unavailable:true,message:'Live weather is temporarily unavailable.'}) }
+      }
       const photoRoute=path.match(/^\/api\/photos\/([a-z]+)\/([a-zA-Z0-9_-]{1,100})$/)
       const needsCatalog=/^\/api\/(catalog|admin|events|devotional|requests|blogs)(\/|$)/.test(path)||(photoRoute&&method==='PATCH')
       const {catalog,topics:activeTopics,withPhoto,blogs}=needsCatalog?await managedCatalog(db,baseCatalog,topics):{catalog:baseCatalog,topics}
@@ -423,7 +447,8 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
             if(!event)fail(404,'Photo not found.')
           }
           if(section==='blogs'&&!hasOperationsAccess(user)){
-            const blog=await db.prepare("SELECT id FROM managed_catalog WHERE section='blogs' AND id=? AND json_extract(payload,'$.status')='published'").get(id)
+            const row=await db.prepare("SELECT json_extract(payload,'$.status') AS status FROM managed_catalog WHERE section='blogs' AND id=?").get(id)
+            const blog=(row||baseCatalog.blogs?.find(post=>post.id===id))?.status==='published'
             if(!blog)fail(404,'Photo not found.')
           }
           const row=await db.prepare('SELECT payload FROM managed_catalog WHERE section=? AND id=?').get('photo:'+section,id)
@@ -442,16 +467,36 @@ export function createApplication({db,catalog:baseCatalog,staffCode={},google,ve
           .run('photo:'+section,id,photoPayload(data),user.id,new Date().toISOString())
         return send(res,{id,managedPhoto:data===null?null:path})
       }
-      if(path==='/api/catalog'&&method==='GET')return send(res,catalog)
+      if(path==='/api/catalog'&&method==='GET')return send(res,{...catalog,blogs:blogs.filter(post=>post.status==='published')})
       if(path==='/api/blogs'&&method==='GET')return send(res,{categories:blogCategories,posts:blogs.filter(post=>post.status==='published')})
       if(path.startsWith('/api/admin/')){
         if(!hasOperationsAccess(user))fail(403,'Operations access is required.')
         const section=path.split('/').at(-1)
         if(section==='site'&&method==='GET')return send(res,{rows:catalog.sitePhotos})
+        if(section==='lost-found'){
+          if(method==='GET'){
+            const records=await db.prepare("SELECT payload FROM managed_catalog WHERE section='lost-found' ORDER BY updated_at DESC LIMIT 200").all()
+            return send(res,{rows:records.map(row=>JSON.parse(row.payload)),fields:[['status','Status',[['pending','Pending moderation'],['approved','Approved'],['rejected','Rejected']]] ]})
+          }
+          if(method==='PATCH'){
+            const input=await read(req);const id=field(input,'id',80,true);const status=field(input,'status',20,true)
+            if(!['pending','approved','rejected'].includes(status))fail(400,'Choose a valid moderation status.')
+            const row=await db.prepare("SELECT payload FROM managed_catalog WHERE section='lost-found' AND id=?").get(id)
+            if(!row)fail(404,'Report not found.')
+            const report={...JSON.parse(row.payload),status,moderatedAt:new Date().toISOString()}
+            await db.prepare("UPDATE managed_catalog SET payload=?,updated_by=?,updated_at=? WHERE section='lost-found' AND id=?").run(JSON.stringify(report),user.id,report.moderatedAt,id)
+            return send(res,{id,status})
+          }
+          fail(405,'Method not allowed.')
+        }
         if(section==='blogs'&&method==='DELETE'){
           const id=field(await read(req),'id',100,true)
-          const deleted=await db.prepare("DELETE FROM managed_catalog WHERE id=? AND section IN ('blogs','photo:blogs')").run(id)
-          if(!deleted.changes)fail(404,'Post not found.')
+          if(!blogs.some(post=>post.id===id))fail(404,'Post not found.')
+          if(baseCatalog.blogs?.some(post=>post.id===id)){
+            await db.prepare("INSERT INTO managed_catalog VALUES ('blogs',?,?,?,?) ON CONFLICT(section,id) DO UPDATE SET payload=excluded.payload,updated_by=excluded.updated_by,updated_at=excluded.updated_at").run(id,JSON.stringify({id,status:'deleted'}),user.id,new Date().toISOString())
+            await db.prepare("DELETE FROM managed_catalog WHERE section='photo:blogs' AND id=?").run(id)
+          }else await db.prepare("DELETE FROM managed_catalog WHERE id=? AND section IN ('blogs','photo:blogs')").run(id)
+
           return send(res,{id})
         }
         if(section==='users'){
